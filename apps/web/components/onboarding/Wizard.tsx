@@ -96,9 +96,7 @@ export function Wizard({ signedIn, initialTemplate, initialAccent, resume }: {
           <ol className="hidden items-center gap-2 md:flex" aria-label="Passaggi">
             {STEPS.map((s, i) => (
               <li key={s} className="flex items-center gap-2">
-                <span className={cn('grid size-7 place-items-center rounded-full text-[12px] font-bold transition-colors duration-500', i < step ? 'bg-teal text-white' : i === step ? 'bg-ink text-white' : 'bg-line text-mute')}>
-                  {i < step ? <Check size={14} strokeWidth={3} /> : i + 1}
-                </span>
+                <span aria-hidden className={cn('size-2 rounded-full transition-colors duration-500', i < step ? 'bg-teal' : i === step ? 'bg-ink' : 'bg-line')} />
                 <span className={cn('text-[14px] font-bold transition-colors', i === step ? 'text-ink' : 'text-mute')}>{s}</span>
                 {i < STEPS.length - 1 && <span className="mx-2 h-px w-8 bg-line" />}
               </li>

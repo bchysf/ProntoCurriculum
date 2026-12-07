@@ -199,7 +199,7 @@ function Stepper({ stage }: { stage: number }) {
       {labels.map((l, i) => (
         <li key={l} className="flex items-center gap-2">
           <span className={cn('inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[13px] font-bold transition-colors duration-500', i === stage ? 'bg-ink text-white' : i < stage ? 'bg-teal-soft text-teal-deep' : 'bg-white text-mute')}>
-            <span className="tabular-nums">{i < stage ? <Check size={13} /> : i + 1}</span> {l}
+            <span aria-hidden className={cn('size-1.5 rounded-full', i === stage ? 'bg-white' : 'bg-current')} /> {l}
           </span>
           {i < labels.length - 1 && <span className="h-px w-6 bg-line" />}
         </li>
@@ -278,14 +278,13 @@ function ResultView({ base, ad, result, creating, error, onBack, onCreate }: {
         <div className="rounded-3xl bg-white p-6 shadow-card sm:p-7">
           <h2 className="text-xl font-bold tracking-[-0.02em]">Cosa cambia nella copia</h2>
           {result.changes.length ? (
-            <ol className="mt-5 space-y-3">
+            <div className="mt-5 space-y-3">
               {result.changes.map((c, i) => (
-                <motion.li key={i} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.3 + i * 0.08, duration: 0.5, ease: EASE }} className="flex gap-3">
-                  <span className="grid size-6 flex-none place-items-center rounded-full bg-cobalt-soft text-[12px] font-black text-cobalt-deep">{i + 1}</span>
-                  <span className="font-body text-[14.5px] leading-relaxed text-ink-2">{c}</span>
-                </motion.li>
+                <motion.p key={i} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.3 + i * 0.08, duration: 0.5, ease: EASE }} className="border-l-2 border-cobalt-soft pl-4 font-body text-[14.5px] leading-relaxed text-ink-2">
+                  {c}
+                </motion.p>
               ))}
-            </ol>
+            </div>
           ) : <p className="mt-3 font-body text-[14px] text-mute">Il CV è già allineato: la copia mantiene i contenuti attuali.</p>}
 
           {summaryChanged && (

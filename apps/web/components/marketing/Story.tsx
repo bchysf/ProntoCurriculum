@@ -54,18 +54,10 @@ function Stage({ progress }: { progress: MotionValue<number> }) {
   return (
     <div className="mx-auto grid h-full max-w-7xl content-center items-center gap-6 px-6 py-20 lg:grid-cols-[0.9fr_1.1fr] lg:gap-10 lg:py-24">
       <div>
-        {/* Progress rail */}
-        <div className="mb-10 flex gap-2" role="tablist" aria-label="Passaggi">
-          {SCENES.map((x, i) => (
-            <div key={i} className="h-1.5 flex-1 overflow-hidden rounded-full bg-line" role="tab" aria-selected={i === scene}>
-              <motion.div className="h-full origin-left rounded-full" style={{ scaleX: [p0, p1, p2, p3][i], background: `var(--color-${x.color})` }} />
-            </div>
-          ))}
-        </div>
         <div className="relative min-h-[230px] lg:min-h-[300px]">
           <AnimatePresence mode="wait">
             <motion.div key={scene} initial={{ opacity: 0, y: 30, filter: 'blur(8px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} exit={{ opacity: 0, y: -20, filter: 'blur(6px)' }} transition={{ duration: 0.55, ease: EASE }}>
-              <p className="mb-4 text-[15px] font-bold" style={{ color: `var(--color-${s.color})` }}>{scene + 1} di {SCENES.length}</p>
+              <span aria-hidden className="mb-6 block h-1.5 w-14 rounded-full" style={{ background: `var(--color-${s.color})` }} />
               <h2 className="text-[clamp(2.2rem,4.4vw,3.8rem)] font-bold leading-[1.02] tracking-[-0.035em]">{s.title}</h2>
               <p className="mt-6 max-w-md font-body text-lg leading-relaxed text-mute">{s.body}</p>
             </motion.div>

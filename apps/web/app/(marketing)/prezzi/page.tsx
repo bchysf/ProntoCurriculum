@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Check } from 'lucide-react';
+
 import { PageTransition } from '@/components/motion/PageTransition';
 import { Reveal, RevealItem, RevealText } from '@/components/motion/Reveal';
 import { Plan, Faq, FinalCta } from '@/components/marketing/Sections';
@@ -12,14 +12,10 @@ export const metadata: Metadata = {
 };
 
 const FREE = [
-  'Tutti i dodici modelli, gli otto colori e i sei caratteri',
-  'Editor completo con anteprima in tempo reale',
-  'Importazione da PDF, Word e LinkedIn',
-  'Controllo di leggibilità e suggerimenti di scrittura',
-  'Adattamento del CV a un annuncio',
-  'Lettere di presentazione e bacheca candidature',
-  'Esportazione e cancellazione dei tuoi dati',
-  'Il primo download in PDF e Word',
+  'Tutti i dodici modelli, gli otto colori e i sei caratteri, con l’editor completo e l’anteprima che si aggiorna mentre scrivi.',
+  'Puoi importare il CV che hai già da PDF, Word o LinkedIn, controllarne la leggibilità e adattarlo a un annuncio.',
+  'Lettere di presentazione e bacheca delle candidature sono incluse, e i tuoi dati li esporti o li cancelli quando vuoi.',
+  'Il primo download in PDF e Word è compreso nella registrazione.',
 ];
 
 const STEPS = [
@@ -65,14 +61,9 @@ export default function PrezziPage() {
             <h2 className="text-[clamp(2.2rem,4.6vw,3.8rem)] font-bold leading-[1] tracking-[-0.04em]">
               <RevealText text="Sempre gratis, anche senza pagare nulla." />
             </h2>
-            <Reveal className="grid gap-x-8 gap-y-5 sm:grid-cols-2" stagger={0.05}>
+            <Reveal className="space-y-5 font-body text-lg leading-relaxed text-ink-2" stagger={0.08}>
               {FREE.map((f) => (
-                <RevealItem key={f}>
-                  <p className="flex items-start gap-3 font-body text-[16px] leading-snug text-ink-2">
-                    <span className="mt-0.5 grid size-6 flex-none place-items-center rounded-full bg-teal-soft text-teal-deep"><Check size={14} strokeWidth={3} /></span>
-                    {f}
-                  </p>
-                </RevealItem>
+                <RevealItem key={f}><p>{f}</p></RevealItem>
               ))}
             </Reveal>
           </div>
@@ -81,7 +72,6 @@ export default function PrezziPage() {
             {STEPS.map(([t, d], i) => (
               <RevealItem key={t}>
                 <div className="relative h-full overflow-hidden rounded-3xl bg-ink p-8 text-white">
-                  <span aria-hidden className="absolute -right-3 -top-8 text-[9rem] font-black leading-none tracking-[-0.06em] text-white/[0.07]">{i + 1}</span>
                   <span className={`block h-1.5 w-12 rounded-full ${['bg-cobalt', 'bg-saffron', 'bg-teal'][i]}`} />
                   <h3 className="mt-8 text-2xl font-bold tracking-[-0.02em]">{t}</h3>
                   <p className="mt-3 font-body text-[15px] leading-relaxed text-white/65">{d}</p>

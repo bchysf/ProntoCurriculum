@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AnimatePresence, motion, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform,
 } from 'motion/react';
-import { ArrowRight, Check, FileDown } from 'lucide-react';
+import { ArrowRight, FileDown } from 'lucide-react';
 import { ButtonLink } from '@/components/ui/Button';
 import { Magnetic } from '@/components/motion/Magnetic';
 import { RevealText } from '@/components/motion/Reveal';
@@ -148,18 +148,13 @@ export function Hero() {
             <ButtonLink href="/modelli-cv" size="lg" variant="outline">Vedi i modelli</ButtonLink>
           </motion.div>
 
-          <motion.ul
-            initial="hidden" animate="show"
-            variants={{ show: { transition: { staggerChildren: 0.08, delayChildren: 1.05 } } }}
-            className="mt-10 flex flex-wrap gap-x-6 gap-y-2 text-[14px] text-ink-2"
+          <motion.p
+            initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.7, delay: 1.05, ease: EASE }}
+            className="mt-10 max-w-md font-body text-[14px] leading-relaxed text-mute"
           >
-            {['Gratis fino al download', 'Importa il CV che hai già', 'Europass e formato PA'].map((t) => (
-              <motion.li key={t} variants={{ hidden: { opacity: 0, x: -12 }, show: { opacity: 1, x: 0, transition: { duration: 0.6, ease: EASE } } }} className="flex items-center gap-2">
-                <span className="grid size-5 place-items-center rounded-full bg-teal-soft text-teal-deep"><Check size={13} strokeWidth={3} /></span>
-                {t}
-              </motion.li>
-            ))}
-          </motion.ul>
+            Gratis fino al download. Puoi partire dal CV che hai già, anche in formato Europass o per la Pubblica Amministrazione.
+          </motion.p>
         </div>
 
         {/* Stage */}

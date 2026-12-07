@@ -165,13 +165,7 @@ export function Plan({ name, price, note, items, highlight }: { name: string; pr
         <span className="text-2xl font-bold">&euro;</span>
       </p>
       <p className={cn('mt-1 text-[14px]', highlight ? 'text-white/70' : 'text-mute')}>{note}</p>
-      <ul className="mt-8 space-y-3 font-body text-[15px]">
-        {items.map((i) => (
-          <li key={i} className="flex items-start gap-3">
-            <span className={cn('mt-1.5 size-2 flex-none rounded-full', highlight ? 'bg-saffron' : 'bg-cobalt')} />{i}
-          </li>
-        ))}
-      </ul>
+      <p className={cn('mt-8 font-body text-[15px] leading-relaxed', highlight ? 'text-white/85' : 'text-ink-2')}>{items.join('. ')}.</p>
     </motion.div>
   );
 }

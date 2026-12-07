@@ -6,11 +6,23 @@ import * as schema from './schema';
 /* Supabase's transaction pooler: no prepared statements, TLS required.
    libpq-style query params (sslmode, uselibpqcompat) are stripped because
    postgres.js takes TLS settings as options instead. */
-function connectionString() {
-  // POSTGRES_URL is what the Vercel Supabase integration sets.
-  const raw = [process.env.DATABASE_URL, process.env.POSTGRES_URL].find((v) => v && URL.canParse(v));
-  if (!raw) throw new Error('DATABASE_URL is not set');
-  const url = new URL(raw);
+/** The Supabase project ref ("abcd…" in abcd….supabase.co), used to pick the
+ *  connection string that belongs to the same project as auth. */
+function projectRef() {
+  const u = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  return u && URL.canParse(u) ? new URL(u).hostname.split('.')[0] : '';
+}
+
+/* The production project carries both a DATABASE_URL left over from the old
+   app and the Supabase integration's POSTGRES_URL. Prefer whichever points
+   at the same Supabase project the app authenticates against. */
+export function connectionString() {
+  const candidates = [process.env.DATABASE_URL, process.env.POSTGRES_URL]
+    .filter((v): v is string => Boolean(v && URL.canParse(v)))
+    .map((v) => new URL(v));
+  const ref = projectRef();
+  const url = candidates.find((u) => ref && (u.username.endsWith(`.${ref}`) || u.hostname.includes(ref))) ?? candidates[0];
+  if (!url) throw new Error('DATABASE_URL is not set');
   url.search = '';
   // Locally the transaction pooler (6543) wedges under concurrent queries from
   // one long-lived process; the session pooler on the same host does not.
