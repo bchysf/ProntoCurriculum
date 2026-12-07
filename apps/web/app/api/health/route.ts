@@ -9,6 +9,7 @@ export const dynamic = 'force-dynamic';
    host, user or password: error text is scrubbed before it leaves. */
 export async function GET() {
   const out: Record<string, unknown> = {
+    dbVars: ['POSTGRES_URL', 'POSTGRES_PRISMA_URL', 'POSTGRES_HOST', 'DATABASE_URL', 'POSTGRES_URL_NON_POOLING'].filter((k) => process.env[k]),
     supabaseConfigured: Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
   };
   let secret: string[] = [];

@@ -40,13 +40,15 @@ function projectRef() {
    collected; the one pointing at the app's own Supabase project wins. */
 export function dbTarget(): DbTarget {
   const e = process.env;
+  // The integration's POSTGRES_* values are maintained by Supabase itself, so
+  // they come first; a hand-set DATABASE_URL can point at a stale pooler.
   const candidates = [
-    parseDbUrl(e.DATABASE_URL, 'DATABASE_URL'),
     parseDbUrl(e.POSTGRES_URL, 'POSTGRES_URL'),
     parseDbUrl(e.POSTGRES_PRISMA_URL, 'POSTGRES_PRISMA_URL'),
     e.POSTGRES_HOST && e.POSTGRES_USER && e.POSTGRES_PASSWORD
       ? { host: e.POSTGRES_HOST, port: 6543, user: e.POSTGRES_USER, password: e.POSTGRES_PASSWORD, database: e.POSTGRES_DATABASE || 'postgres', source: 'POSTGRES_HOST' }
       : null,
+    parseDbUrl(e.DATABASE_URL, 'DATABASE_URL'),
     parseDbUrl(e.POSTGRES_URL_NON_POOLING, 'POSTGRES_URL_NON_POOLING'),
   ].filter((c): c is DbTarget => Boolean(c));
   const ref = projectRef();
