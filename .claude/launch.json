@@ -4,9 +4,24 @@
     {
       "name": "pronto-curriculum",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev", "--prefix", "artifacts/pronto-curriculum"],
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--prefix",
+        "artifacts/pronto-curriculum"
+      ],
       "port": 5180,
       "autoPort": true
+    },
+    {
+      "name": "web",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--dir",
+        "apps/web",
+        "dev"
+      ],
+      "port": 3100
     }
   ]
 }

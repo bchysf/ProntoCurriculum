@@ -1,0 +1,50 @@
+{
+  "name": "web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --port 3100",
+    "build": "node scripts/no-emoji.mjs && next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "lint:emoji": "node scripts/no-emoji.mjs",
+    "db:generate": "node --env-file=.env.local node_modules/drizzle-kit/bin.cjs generate",
+    "db:migrate": "node --env-file=.env.local scripts/migrate.mjs"
+  },
+  "dependencies": {
+    "@ai-sdk/google": "^4.0.133",
+    "@ai-sdk/groq": "^4.0.91",
+    "@sparticuz/chromium": "^158.0.0",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.110.1",
+    "ai": "^7.1.1",
+    "clsx": "catalog:",
+    "docx": "^9.7.1",
+    "drizzle-orm": "catalog:",
+    "lenis": "^1.3.30",
+    "lucide-react": "catalog:",
+    "mammoth": "^1.12.2",
+    "motion": "^15.0.1",
+    "next": "^16.5.0",
+    "pdfjs-dist": "^5.7.284",
+    "postgres": "^4.2.0",
+    "puppeteer-core": "^26.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1",
+    "stripe": "^22.3.0",
+    "tailwind-merge": "catalog:",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "drizzle-kit": "^0.31.10",
+    "postcss": "^8.5.34",
+    "tailwindcss": "catalog:",
+    "typescript": "~5.9.3"
+  }
+}
