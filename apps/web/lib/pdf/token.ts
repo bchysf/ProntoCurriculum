@@ -5,10 +5,14 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
    of one resume without the user's cookies. */
 type Ticket = { rid: string; uid: string; exp: number; wm: 0 | 1 };
 
+// Falls back to a key derived from a server-only Supabase secret, so a project
+// that only has the Supabase integration's variables still works.
 const secret = () => {
   const s = process.env.RENDER_TOKEN_SECRET;
-  if (!s) throw new Error('RENDER_TOKEN_SECRET is not set');
-  return s;
+  if (s) return s;
+  const base = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_JWT_SECRET || process.env.SUPABASE_SECRET_KEY;
+  if (!base) throw new Error('RENDER_TOKEN_SECRET is not set');
+  return createHmac('sha256', base).update('pronto-render-ticket').digest('base64url');
 };
 
 const sign = (payload: string) => createHmac('sha256', secret()).update(payload).digest('base64url');

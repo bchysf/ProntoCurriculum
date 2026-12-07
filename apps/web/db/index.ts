@@ -7,7 +7,8 @@ import * as schema from './schema';
    libpq-style query params (sslmode, uselibpqcompat) are stripped because
    postgres.js takes TLS settings as options instead. */
 function connectionString() {
-  const raw = process.env.DATABASE_URL;
+  // POSTGRES_URL is what the Vercel Supabase integration sets.
+  const raw = [process.env.DATABASE_URL, process.env.POSTGRES_URL].find((v) => v && URL.canParse(v));
   if (!raw) throw new Error('DATABASE_URL is not set');
   const url = new URL(raw);
   url.search = '';
