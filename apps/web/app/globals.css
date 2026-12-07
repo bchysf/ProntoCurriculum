@@ -1,0 +1,104 @@
+@import 'tailwindcss';
+
+/* ── Design tokens ─────────────────────────────────────────────────────────
+   Ink + five accents. Each accent has a strong tone (text, buttons), a soft
+   tint (backgrounds) and a deep tone (hover, text on tint). */
+@theme {
+  --font-sans: 'Satoshi', ui-sans-serif, system-ui, sans-serif;
+  --font-body: 'Switzer', 'Satoshi', ui-sans-serif, system-ui, sans-serif;
+
+  --color-ink: #0f1222;
+  --color-ink-2: #2a2f45;
+  --color-mute: #5d6277;
+  --color-line: #e6e7ee;
+  --color-paper: #ffffff;
+  --color-cloud: #f5f6fa;
+
+  --color-cobalt: #2f45ff;
+  --color-cobalt-soft: #e8ebff;
+  --color-cobalt-deep: #1b2bb8;
+
+  --color-coral: #ff5a4e;
+  --color-coral-soft: #ffe9e6;
+  --color-coral-deep: #c8352b;
+
+  --color-saffron: #ffb321;
+  --color-saffron-soft: #fff4dc;
+  --color-saffron-deep: #b87a00;
+
+  --color-teal: #12b3a3;
+  --color-teal-soft: #dcf6f2;
+  --color-teal-deep: #0b7c71;
+
+  --color-violet: #7a5cff;
+  --color-violet-soft: #efeaff;
+  --color-violet-deep: #4f34cc;
+
+  --radius-xl: 1rem;
+  --radius-2xl: 1.5rem;
+  --radius-3xl: 2rem;
+
+  --shadow-card: 0 1px 2px rgb(15 18 34 / 0.04), 0 8px 24px -8px rgb(15 18 34 / 0.12);
+  --shadow-lift: 0 2px 4px rgb(15 18 34 / 0.05), 0 24px 48px -16px rgb(15 18 34 / 0.22);
+  --shadow-paper: 0 1px 1px rgb(15 18 34 / 0.06), 0 12px 32px -12px rgb(15 18 34 / 0.28);
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out-quart: cubic-bezier(0.76, 0, 0.24, 1);
+}
+
+@layer base {
+  html, body { overflow-x: clip; }
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply bg-paper text-ink font-sans;
+    font-feature-settings: 'ss01', 'cv11';
+  }
+  h1, h2, h3, h4 {
+    @apply font-sans text-balance;
+    letter-spacing: -0.025em;
+  }
+  p { @apply text-pretty; }
+  ::selection { background: var(--color-saffron); color: var(--color-ink); }
+  :focus-visible {
+    outline: 2px solid var(--color-cobalt);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+}
+
+/* Lenis smooth scroll */
+html.lenis, html.lenis body { height: auto; }
+.lenis.lenis-smooth { scroll-behavior: auto !important; }
+.lenis.lenis-smooth [data-lenis-prevent] { overscroll-behavior: contain; }
+.lenis.lenis-stopped { overflow: hidden; }
+
+/* ── Route transitions (React <ViewTransition>) ───────────────────────────── */
+::view-transition-old(.page-exit) {
+  animation: 260ms var(--ease-in-out-quart) both page-out;
+}
+::view-transition-new(.page-enter) {
+  animation: 520ms var(--ease-out-expo) both page-in;
+}
+@keyframes page-out {
+  to { opacity: 0; transform: translateY(-12px) scale(0.985); filter: blur(4px); }
+}
+@keyframes page-in {
+  from { opacity: 0; transform: translateY(24px); filter: blur(6px); }
+}
+::view-transition-group(.morph) { animation-duration: 450ms; animation-timing-function: var(--ease-out-expo); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

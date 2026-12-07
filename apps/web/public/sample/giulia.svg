@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#dfe4ff"/><stop offset="1" stop-color="#ffe3dc"/></linearGradient>
+    <linearGradient id="hair" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a2a24"/><stop offset="1" stop-color="#22170f"/></linearGradient>
+  </defs>
+  <rect width="240" height="240" fill="url(#bg)"/>
+  <path d="M58 240c4-44 30-66 62-66s58 22 62 66z" fill="#2f45e6"/>
+  <path d="M104 160h32v22c0 9-7 14-16 14s-16-5-16-14z" fill="#e8b49a"/>
+  <path d="M70 118c0-46 22-72 52-72 32 0 50 26 50 64 0 30-6 52-12 66-8-22-10-40-10-56-14 4-40 2-62-10-4 18-6 40-12 60-4-14-6-32-6-52z" fill="url(#hair)"/>
+  <ellipse cx="120" cy="116" rx="34" ry="42" fill="#f0c3a8"/>
+  <path d="M86 104c10-26 30-36 54-30 8 2 14 8 18 16-20 2-44-4-58-14-4 10-8 20-14 28z" fill="url(#hair)"/>
+  <path d="M108 140c7 5 17 5 24 0" stroke="#b5654f" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <circle cx="106" cy="118" r="3.2" fill="#2a1d17"/><circle cx="134" cy="118" r="3.2" fill="#2a1d17"/>
+</svg>
