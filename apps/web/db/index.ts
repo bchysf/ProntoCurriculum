@@ -55,12 +55,6 @@ export function dbTarget(): DbTarget {
   const ours = (c: DbTarget) => Boolean(ref) && (c.user.endsWith(`.${ref}`) || c.host.includes(ref));
   const target = candidates.find(ours) ?? candidates[0];
   if (!target) throw new Error('DATABASE_URL is not set');
-  // Supabase's pooler is regional and answers "tenant/user not found" when a
-  // connection string names the wrong region. The production DATABASE_URL was
-  // copied with a stale region, so the pooler host is pinned here (public, not
-  // a secret) and can be overridden with SUPABASE_POOLER_HOST.
-  const pooler = e.SUPABASE_POOLER_HOST || 'aws-1-eu-west-1.pooler.supabase.com';
-  if (target.host.endsWith('.pooler.supabase.com') && target.host !== pooler && ours(target)) target.host = pooler;
   // Locally the transaction pooler (6543) wedges under concurrent queries from
   // one long-lived process; the session pooler on the same host does not.
   if (!e.VERCEL && target.host.endsWith('.pooler.supabase.com') && target.port === 6543) target.port = 5432;
