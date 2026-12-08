@@ -58,7 +58,12 @@ export function dbTarget(): DbTarget {
   if (!target) throw new Error('DATABASE_URL is not set');
   // Locally the transaction pooler (6543) wedges under concurrent queries from
   // one long-lived process; the session pooler on the same host does not.
-  if (!e.VERCEL && target.host.endsWith('.pooler.supabase.com') && target.port === 6543) target.port = 5432;
+  /* Supavisor's transaction mode (6543) can hand the pieces of pipelined
+     queries to different server sessions, and postgres.js pipelines as soon as
+     a request runs more queries at once than it has connections: the query
+     then stalls until statement_timeout and the page hangs. Session mode
+     (5432) keeps one server session per connection, so it always works. */
+  if (target.host.endsWith('.pooler.supabase.com') && target.port === 6543) target.port = 5432;
   return target;
 }
 
@@ -75,8 +80,10 @@ function client() {
       database: t.database,
       prepare: false,
       ssl: 'require',
-      max: process.env.VERCEL ? 1 : 5,
-      idle_timeout: 20,
+      // Session-mode slots are limited, so each Fluid instance keeps a small pool and frees it quickly.
+      max: process.env.VERCEL ? 3 : 5,
+      idle_timeout: process.env.VERCEL ? 5 : 20,
+      max_lifetime: 60 * 10,
       connect_timeout: 10,
     });
   }

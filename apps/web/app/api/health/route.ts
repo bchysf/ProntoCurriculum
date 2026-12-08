@@ -18,7 +18,8 @@ export async function GET() {
     const t = dbTarget();
     secret = [t.password, t.host, t.user].filter(Boolean);
     out.source = t.source;
-    out.pooled = t.port === 6543;
+    out.pooled = t.host.endsWith('.pooler.supabase.com');
+    out.port = t.port;
     // Whether the chosen database is the same Supabase project as auth.
     const ref = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'http://x').hostname.split('.')[0];
     out.sameProject = t.user.endsWith(`.${ref}`) || t.host.includes(ref);
