@@ -2,6 +2,7 @@ import 'server-only';
 import { and, eq, isNull } from 'drizzle-orm';
 import { db, schema } from '@/db';
 import { layout, button, p, h1 } from './layout';
+import { href } from '@/lib/i18n/routes';
 
 const FROM = 'ProntoCurriculum <notifiche@prontocurriculum.it>';
 const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://prontocurriculum.it';
@@ -28,8 +29,18 @@ export async function sendWelcome(userId: string) {
   const [row] = await db.update(schema.profiles)
     .set({ welcomedAt: new Date() })
     .where(and(eq(schema.profiles.id, userId), isNull(schema.profiles.welcomedAt)))
-    .returning({ email: schema.profiles.email, firstName: schema.profiles.firstName, welcomedAt: schema.profiles.welcomedAt });
+    .returning({ email: schema.profiles.email, firstName: schema.profiles.firstName, locale: schema.profiles.locale });
   if (!row?.email) return;
+  // In the language of the site the account was created on (profiles.locale).
+  if (row.locale === 'en') {
+    await sendEmail(row.email, 'Your ProntoCurriculum account is ready', layout(`
+    ${h1(row.firstName ? `Welcome, ${row.firstName}.` : 'Welcome.')}
+    ${p('You have one free PDF export to try everything: the templates, the readability check and tailoring your CV to a job advert.')}
+    ${p('The quickest way to start is to upload the CV you already have: we turn it into an editable document in a few seconds.')}
+    ${button('Create your CV', `${SITE}${href('create', 'en')}`)}
+  `, 'en'));
+    return;
+  }
   const name = row.firstName || 'ciao';
   await sendEmail(row.email, 'Il tuo account ProntoCurriculum è pronto', layout(`
     ${h1(`Benvenuto, ${name}.`)}

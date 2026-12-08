@@ -10,7 +10,10 @@ import { Area, Field } from '@/components/editor/fields';
 import { Segmented } from '@/components/editor/DesignPanel';
 import type { ResumeData } from '@/lib/resume/schema';
 import { api } from '@/lib/client/api';
+import { CV_DEFAULTS } from '@/lib/i18n';
+import { useHref, useLocale, useT } from '@/lib/i18n/client';
 import { cn } from '@/lib/cn';
+import { letterCopy, letterLocale, lettersMessages, when } from './letterMessages';
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
@@ -20,42 +23,29 @@ export type ResumeOption = {
 };
 
 type Tone = 'human' | 'formal' | 'enthusiastic' | 'concise' | 'executive';
-const TONES: { id: Tone; label: string; hint: string }[] = [
-  { id: 'human', label: 'Naturale', hint: 'Frasi brevi e dirette, come scriveresti a una persona.' },
-  { id: 'formal', label: 'Formale', hint: 'Registro istituzionale, adatto a enti, banche e studi.' },
-  { id: 'enthusiastic', label: 'Motivato', hint: 'Energico e orientato alla crescita, senza superlativi.' },
-  { id: 'concise', label: 'Sintetico', hint: 'Poche righe, solo i risultati che contano.' },
-  { id: 'executive', label: 'Direttivo', hint: 'Visione e impatto sul business, per ruoli di responsabilità.' },
-];
-
-const STEPS = ['Leggo il tuo CV', 'Leggo l’annuncio', 'Scrivo la lettera', 'Controllo date e numeri', 'Salvo la bozza'];
+const TONE_IDS: Tone[] = ['human', 'formal', 'enthusiastic', 'concise', 'executive'];
+const STEP_COUNT = lettersMessages.it.steps.length;
 
 type LetterAi = { recipient: string; opening: string; body: string[]; closing: string; signOff: string; fitScore: number; fitNote: string };
 
-export const when = (iso: string) => {
-  const d = new Date(iso), diff = (Date.now() - d.getTime()) / 1000;
-  if (diff < 60) return 'adesso';
-  if (diff < 3600) return `${Math.floor(diff / 60)} min fa`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)} ore fa`;
-  if (diff < 172800) return 'ieri';
-  return d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
-};
-
 export function CoverLetters({ letters, resumes }: { letters: LetterItem[]; resumes: ResumeOption[] }) {
+  const m = useT(lettersMessages);
+  const locale = useLocale();
+  const to = useHref();
   const [open, setOpen] = useState(false);
   return (
     <div className="mx-auto max-w-6xl">
       <div className="flex flex-wrap items-end justify-between gap-5">
         <div>
           <motion.h1 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: EASE }} className="text-[clamp(2.2rem,4.4vw,3.4rem)] font-bold leading-[1] tracking-[-0.04em]">
-            Lettere di presentazione
+            {m.title}
           </motion.h1>
           <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.2 }} className="mt-3 max-w-xl font-body text-[16px] text-mute">
-            Scegli un CV, indica azienda e ruolo: ottieni una bozza basata sulle tue esperienze reali, da rifinire e copiare.
+            {m.intro}
           </motion.p>
         </div>
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25, duration: 0.6, ease: EASE }}>
-          <Button onClick={() => setOpen(true)} size="lg"><Plus size={17} /> Nuova lettera</Button>
+          <Button onClick={() => setOpen(true)} size="lg"><Plus size={17} /> {m.newLetter}</Button>
         </motion.div>
       </div>
 
@@ -65,14 +55,14 @@ export function CoverLetters({ letters, resumes }: { letters: LetterItem[]; resu
         <ul className="mt-10 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {letters.map((l, i) => (
             <motion.li key={l.id} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: EASE, delay: 0.15 + Math.min(i, 9) * 0.05 }}>
-              <Link href={`/area-personale/lettere/${l.id}`} className="group flex h-full flex-col rounded-3xl bg-white p-6 shadow-card transition-[box-shadow,transform] duration-500 ease-[var(--ease-out-expo)] hover:-translate-y-1 hover:shadow-lift">
+              <Link href={to('letters', l.id)} className="group flex h-full flex-col rounded-3xl bg-white p-6 shadow-card transition-[box-shadow,transform] duration-500 ease-[var(--ease-out-expo)] hover:-translate-y-1 hover:shadow-lift">
                 <span className="grid size-11 place-items-center rounded-xl bg-violet-soft text-violet-deep"><Mail size={19} /></span>
-                <p className="mt-5 truncate text-[17px] font-bold tracking-[-0.01em]">{l.company || 'Azienda non indicata'}</p>
-                <p className="truncate text-[14px] font-medium text-ink-2">{l.role || 'Ruolo non indicato'}</p>
+                <p className="mt-5 truncate text-[17px] font-bold tracking-[-0.01em]">{l.company || m.noCompany}</p>
+                <p className="truncate text-[14px] font-medium text-ink-2">{l.role || m.noRole}</p>
                 {l.excerpt && <p className="mt-3 line-clamp-3 font-body text-[13.5px] leading-relaxed text-mute">{l.excerpt}</p>}
                 <div className="mt-auto flex items-center justify-between pt-5 text-[12.5px] text-mute">
-                  <span>Modificata {when(l.updatedAt)}</span>
-                  <span className="inline-flex items-center gap-1 font-bold text-ink opacity-0 transition-opacity duration-300 group-hover:opacity-100"><PenLine size={13} /> Apri</span>
+                  <span>{m.edited(when(l.updatedAt, locale))}</span>
+                  <span className="inline-flex items-center gap-1 font-bold text-ink opacity-0 transition-opacity duration-300 group-hover:opacity-100"><PenLine size={13} /> {m.open}</span>
                 </div>
               </Link>
             </motion.li>
@@ -86,13 +76,14 @@ export function CoverLetters({ letters, resumes }: { letters: LetterItem[]; resu
 }
 
 function Empty({ onNew }: { onNew: () => void }) {
+  const m = useT(lettersMessages);
   return (
     <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3, duration: 0.7, ease: EASE }} className="mt-10 overflow-hidden rounded-3xl bg-ink p-8 text-white sm:p-12">
       <div className="grid items-center gap-10 md:grid-cols-[1fr_auto]">
         <div className="max-w-md">
-          <p className="text-3xl font-bold leading-tight tracking-[-0.03em]">La tua prima lettera parte dal CV.</p>
-          <p className="mt-3 font-body text-[15px] leading-relaxed text-white/65">Usiamo solo esperienze e risultati che hai già scritto: niente numeri inventati. Tu rifinisci il testo e lo copi nella candidatura.</p>
-          <button type="button" onClick={onNew} className="mt-7 inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-[14px] font-bold text-ink transition-colors hover:bg-saffron">Scrivi la lettera <ArrowRight size={16} /></button>
+          <p className="text-3xl font-bold leading-tight tracking-[-0.03em]">{m.emptyTitle}</p>
+          <p className="mt-3 font-body text-[15px] leading-relaxed text-white/65">{m.emptyText}</p>
+          <button type="button" onClick={onNew} className="mt-7 inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-[14px] font-bold text-ink transition-colors hover:bg-saffron">{m.emptyCta} <ArrowRight size={16} /></button>
         </div>
         <div aria-hidden className="relative hidden h-48 w-56 md:block">
           {[0, 1, 2].map((k) => (
@@ -109,6 +100,11 @@ function Empty({ onNew }: { onNew: () => void }) {
 }
 
 function NewLetter({ resumes, onClose }: { resumes: ResumeOption[]; onClose: () => void }) {
+  const m = useT(lettersMessages);
+  const locale = useLocale();
+  const to = useHref();
+  const STEPS = m.steps;
+  const TONES = TONE_IDS.map((id) => ({ id, ...m.tones[id] }));
   const router = useRouter();
   const [resumeId, setResumeId] = useState(resumes[0]?.id ?? '');
   const picked = resumes.find((r) => r.id === resumeId);
@@ -129,7 +125,7 @@ function NewLetter({ resumes, onClose }: { resumes: ResumeOption[]; onClose: () 
   useEffect(() => () => abort.current?.abort(), []);
   useEffect(() => {
     if (phase !== 'busy') return;
-    const t = setInterval(() => setStep((s) => Math.min(s + 1, STEPS.length - 2)), 2600);
+    const t = setInterval(() => setStep((s) => Math.min(s + 1, STEP_COUNT - 2)), 2600);
     return () => clearInterval(t);
   }, [phase]);
 
@@ -155,31 +151,36 @@ function NewLetter({ resumes, onClose }: { resumes: ResumeOption[]; onClose: () 
       const saved = await api<{ id: string }>('/api/cover-letters', {
         method: 'POST',
         json: {
-          company: company.trim(), role: role.trim(), tone, lang: picked.data.lang ?? 'IT', resumeId: picked.id,
+          company: company.trim(), role: role.trim(), tone, lang: picked.data.lang ?? CV_DEFAULTS[locale].lang, resumeId: picked.id,
           content: { recipient: out.recipient, opening: out.opening, body: out.body, closing: out.closing, signOff: out.signOff },
         },
       });
-      router.push(`/area-personale/lettere/${saved.id}`);
+      router.push(to('letters', saved.id));
     } catch (e) {
       if ((e as Error).name === 'AbortError') return;
-      setError(e instanceof Error ? e.message : 'Non è stato possibile scrivere la lettera.');
+      setError(e instanceof Error ? e.message : m.writeFailed);
       setPhase('form');
     }
   }
 
   async function blank() {
     setError(''); setPhase('busy'); setStep(STEPS.length - 1);
+    // A blank letter is written in the CV's language, or the site's when
+    // there is no CV.
+    const lang = picked?.data.lang ?? CV_DEFAULTS[locale].lang;
+    const copy = letterCopy[letterLocale(lang, locale)];
     try {
       const saved = await api<{ id: string }>('/api/cover-letters', {
         method: 'POST',
         json: {
           company: company.trim(), role: role.trim(), tone, resumeId: picked?.id ?? null,
-          content: { recipient: company.trim() ? `Gentile team di ${company.trim()},` : 'Gentile Responsabile della selezione,', opening: '', body: [''], closing: '', signOff: 'Cordiali saluti,' },
+          lang,
+          content: { recipient: company.trim() ? copy.recipientTeam(company.trim()) : copy.recipientGeneric, opening: '', body: [''], closing: '', signOff: copy.signOff },
         },
       });
-      router.push(`/area-personale/lettere/${saved.id}`);
+      router.push(to('letters', saved.id));
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Non è stato possibile creare la lettera.');
+      setError(e instanceof Error ? e.message : m.createFailed);
       setPhase('form');
     }
   }
@@ -188,23 +189,23 @@ function NewLetter({ resumes, onClose }: { resumes: ResumeOption[]; onClose: () 
     <motion.div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/40 p-4 backdrop-blur-sm sm:p-8" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(e) => { if (e.target === e.currentTarget && phase === 'form') onClose(); }}>
       <motion.div role="dialog" aria-modal="true" aria-labelledby="new-letter-title" className="relative w-full max-w-2xl rounded-3xl bg-white p-6 shadow-lift sm:p-8" initial={{ opacity: 0, y: 30, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 20, scale: 0.98 }} transition={{ duration: 0.5, ease: EASE }}>
         {phase === 'form' && (
-          <button type="button" onClick={onClose} className="absolute right-4 top-4 grid size-9 place-items-center rounded-full text-mute hover:bg-cloud hover:text-ink" aria-label="Chiudi"><X size={18} /></button>
+          <button type="button" onClick={onClose} className="absolute right-4 top-4 grid size-9 place-items-center rounded-full text-mute hover:bg-cloud hover:text-ink" aria-label={m.close}><X size={18} /></button>
         )}
-        <h2 id="new-letter-title" className="text-2xl font-bold tracking-[-0.03em]">Nuova lettera</h2>
+        <h2 id="new-letter-title" className="text-2xl font-bold tracking-[-0.03em]">{m.newLetter}</h2>
 
         <AnimatePresence mode="wait" initial={false}>
           {phase === 'busy' ? (
             <motion.div key="busy" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="py-8">
               <Progress steps={STEPS} step={step} />
-              <button type="button" onClick={() => { abort.current?.abort(); setPhase('form'); }} className="mt-8 text-[13.5px] font-bold text-mute hover:text-ink">Annulla</button>
+              <button type="button" onClick={() => { abort.current?.abort(); setPhase('form'); }} className="mt-8 text-[13.5px] font-bold text-mute hover:text-ink">{m.cancel}</button>
             </motion.div>
           ) : (
             <motion.div key="form" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-6 space-y-6">
               <div>
-                <span className="mb-2 block text-[12.5px] font-bold text-ink-2">Parti da questo CV</span>
+                <span className="mb-2 block text-[12.5px] font-bold text-ink-2">{m.startFrom}</span>
                 {resumes.length === 0 ? (
                   <div className="rounded-2xl bg-saffron-soft p-4 text-[14px] text-ink-2">
-                    Non hai ancora un CV. <Link href="/crea-cv" className="font-bold text-ink underline underline-offset-2">Creane uno</Link> oppure scrivi la lettera da zero.
+                    {m.noCv[0]} <Link href={to('create')} className="font-bold text-ink underline underline-offset-2">{m.noCv[1]}</Link> {m.noCv[2]}
                   </div>
                 ) : (
                   <div className="grid max-h-56 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
@@ -215,7 +216,7 @@ function NewLetter({ resumes, onClose }: { resumes: ResumeOption[]; onClose: () 
                         </span>
                         <span className="min-w-0">
                           <span className="block truncate text-[14px] font-bold">{r.title}</span>
-                          <span className="block truncate text-[12px] text-mute">{r.kind === 'tailored' && r.jobCompany ? `Adattato per ${r.jobCompany}` : `Modificato ${when(r.updatedAt)}`}</span>
+                          <span className="block truncate text-[12px] text-mute">{r.kind === 'tailored' && r.jobCompany ? m.tailoredFor(r.jobCompany) : m.cvEdited(when(r.updatedAt, locale))}</span>
                         </span>
                       </button>
                     ))}
@@ -223,12 +224,12 @@ function NewLetter({ resumes, onClose }: { resumes: ResumeOption[]; onClose: () 
                 )}
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Azienda" value={company} onChange={setCompany} placeholder="Es. Lavazza" maxLength={150} />
-                <Field label="Ruolo" value={role} onChange={setRole} placeholder="Es. Product manager" maxLength={150} />
+                <Field label={m.company} value={company} onChange={setCompany} placeholder={m.companyPlaceholder} maxLength={150} />
+                <Field label={m.role} value={role} onChange={setRole} placeholder={m.rolePlaceholder} maxLength={150} />
               </div>
-              <Area label="Testo dell’annuncio (facoltativo)" value={ad} onChange={setAd} minRows={4} maxLength={20000} placeholder="Incolla qui l’annuncio: la lettera riprenderà i requisiti che corrispondono alle tue esperienze." />
+              <Area label={m.adLabel} value={ad} onChange={setAd} minRows={4} maxLength={20000} placeholder={m.adPlaceholder} />
               <div>
-                <span className="mb-2 block text-[12.5px] font-bold text-ink-2">Tono</span>
+                <span className="mb-2 block text-[12.5px] font-bold text-ink-2">{m.tone}</span>
                 <div className="overflow-x-auto"><div className="min-w-[30rem]"><Segmented value={tone} options={TONES} onChange={setTone} /></div></div>
                 <p className="mt-2 text-[12.5px] text-mute">{TONES.find((t) => t.id === tone)?.hint}</p>
               </div>
@@ -236,10 +237,10 @@ function NewLetter({ resumes, onClose }: { resumes: ResumeOption[]; onClose: () 
                 {error && <motion.p initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="rounded-xl bg-coral-soft px-4 py-3 text-[13.5px] font-medium text-coral-deep">{error}</motion.p>}
               </AnimatePresence>
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
-                <button type="button" onClick={blank} className="text-[13.5px] font-bold text-mute hover:text-ink">Scrivi da zero</button>
-                <Button onClick={generate} disabled={!canGenerate}>Scrivi la bozza <ArrowRight size={16} /></Button>
+                <button type="button" onClick={blank} className="text-[13.5px] font-bold text-mute hover:text-ink">{m.blank}</button>
+                <Button onClick={generate} disabled={!canGenerate}>{m.generate} <ArrowRight size={16} /></Button>
               </div>
-              {!canGenerate && resumes.length > 0 && <p className="-mt-3 text-right text-[12px] text-mute">Indica almeno il ruolo.</p>}
+              {!canGenerate && resumes.length > 0 && <p className="-mt-3 text-right text-[12px] text-mute">{m.needRole}</p>}
             </motion.div>
           )}
         </AnimatePresence>

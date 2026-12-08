@@ -9,10 +9,14 @@ import { Button } from '@/components/ui/Button';
 import { Area, Field } from '@/components/editor/fields';
 import { Segmented } from '@/components/editor/DesignPanel';
 import { ScaledDocument } from '@/components/cv/ScaledDocument';
-import { Progress, when } from '@/components/app/CoverLetters';
+import { Progress } from '@/components/app/CoverLetters';
 import type { Design, ResumeData } from '@/lib/resume/schema';
 import { api } from '@/lib/client/api';
+import { INTL } from '@/lib/i18n';
+import { useHref, useLocale, useT } from '@/lib/i18n/client';
 import { cn } from '@/lib/cn';
+import { when } from './letterMessages';
+import { tailorMessages } from './tailorMessages';
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 const MIN_AD = 50;
@@ -22,9 +26,12 @@ export type TailorResume = {
 };
 type Result = { resume: ResumeData; matchScore: number; missingKeywords: string[]; changes: string[] };
 
-const STEPS = ['Leggo l’annuncio', 'Individuo requisiti e parole chiave', 'Confronto con le tue esperienze', 'Riordino e riscrivo i punti elenco', 'Calcolo la corrispondenza'];
+const STEP_COUNT = tailorMessages.it.steps.length;
 
 export function Tailor({ resumes, preselect }: { resumes: TailorResume[]; preselect: string }) {
+  const m = useT(tailorMessages);
+  const locale = useLocale();
+  const to = useHref();
   const router = useRouter();
   const [cvId, setCvId] = useState(preselect);
   const base = resumes.find((r) => r.id === cvId);
@@ -44,7 +51,7 @@ export function Tailor({ resumes, preselect }: { resumes: TailorResume[]; presel
   useEffect(() => () => abort.current?.abort(), []);
   useEffect(() => {
     if (phase !== 'busy') return;
-    const t = setInterval(() => setStep((s) => Math.min(s + 1, STEPS.length - 1)), 3200);
+    const t = setInterval(() => setStep((s) => Math.min(s + 1, STEP_COUNT - 1)), 3200);
     return () => clearInterval(t);
   }, [phase]);
 
@@ -55,7 +62,7 @@ export function Tailor({ resumes, preselect }: { resumes: TailorResume[]; presel
       setAd(out.text);
       setMode('text');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Non è stato possibile leggere la pagina.');
+      setError(e instanceof Error ? e.message : m.fetchFailed);
     } finally {
       setFetching(false);
     }
@@ -68,13 +75,13 @@ export function Tailor({ resumes, preselect }: { resumes: TailorResume[]; presel
     try {
       const out = await api<Result>('/api/ai/tailor', {
         method: 'POST', signal: abort.current.signal,
-        json: { resume: base.data, jobDescription: ad.trim(), uiLang: 'IT' },
+        json: { resume: base.data, jobDescription: ad.trim(), uiLang: locale === 'en' ? 'EN' : 'IT' },
       });
       setResult(out);
       setPhase('result');
     } catch (e) {
       if ((e as Error).name === 'AbortError') return;
-      setError(e instanceof Error ? e.message : 'Analisi non riuscita. Riprova.');
+      setError(e instanceof Error ? e.message : m.analyseFailed);
       setPhase('input');
     }
   }
@@ -89,12 +96,12 @@ export function Tailor({ resumes, preselect }: { resumes: TailorResume[]; presel
           kind: 'tailored', parentId: base.id,
           jobTitle: jobTitle.trim() || null, jobCompany: jobCompany.trim() || null, jobDescription: ad.trim(),
           matchScore: Math.round(result.matchScore), data: result.resume, design: base.design,
-          ...(jobTitle.trim() || jobCompany.trim() ? {} : { title: `${base.title} (adattato)`.slice(0, 160) }),
+          ...(jobTitle.trim() || jobCompany.trim() ? {} : { title: m.tailoredTitle(base.title).slice(0, 160) }),
         },
       });
-      router.push(`/editor/${id}`);
+      router.push(to('editor', id));
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Non è stato possibile creare il CV.');
+      setError(e instanceof Error ? e.message : m.createFailed);
       setCreating(false);
     }
   }
@@ -104,26 +111,26 @@ export function Tailor({ resumes, preselect }: { resumes: TailorResume[]; presel
   return (
     <div className="mx-auto max-w-6xl">
       <motion.h1 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: EASE }} className="text-[clamp(2.2rem,4.4vw,3.4rem)] font-bold leading-[1] tracking-[-0.04em]">
-        Adatta il CV a un annuncio
+        {m.title}
       </motion.h1>
       <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.2 }} className="mt-3 max-w-2xl font-body text-[16px] text-mute">
-        Incolla l’annuncio: confrontiamo i requisiti con il tuo CV, ti mostriamo cosa corrisponde e cosa manca, e prepariamo una copia riordinata. Il CV originale resta com’è.
+        {m.intro}
       </motion.p>
 
       <Stepper stage={stage} />
 
       {resumes.length === 0 ? (
         <div className="mt-8 rounded-3xl bg-white p-8 shadow-card">
-          <p className="text-xl font-bold tracking-[-0.02em]">Prima serve un CV.</p>
-          <p className="mt-2 font-body text-[15px] text-mute">Crea o importa il tuo curriculum, poi torna qui per adattarlo agli annunci.</p>
-          <Link href="/crea-cv" className="mt-6 inline-flex items-center gap-2 rounded-full bg-ink px-5 py-3 text-[14px] font-bold text-white hover:bg-ink-2">Crea il CV <ArrowRight size={16} /></Link>
+          <p className="text-xl font-bold tracking-[-0.02em]">{m.noCvTitle}</p>
+          <p className="mt-2 font-body text-[15px] text-mute">{m.noCvText}</p>
+          <Link href={to('create')} className="mt-6 inline-flex items-center gap-2 rounded-full bg-ink px-5 py-3 text-[14px] font-bold text-white hover:bg-ink-2">{m.createCv} <ArrowRight size={16} /></Link>
         </div>
       ) : (
         <AnimatePresence mode="wait" initial={false}>
           {phase === 'input' && (
             <motion.div key="input" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.5, ease: EASE }} className="mt-8 grid items-start gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
               <div className="rounded-3xl bg-white p-5 shadow-card">
-                <span className="mb-3 block text-[12.5px] font-bold text-ink-2">CV di partenza</span>
+                <span className="mb-3 block text-[12.5px] font-bold text-ink-2">{m.startingCv}</span>
                 {base && (
                   <motion.div key={base.id} initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5, ease: EASE }} className="overflow-hidden rounded-[6px] ring-1 ring-black/5" style={{ aspectRatio: '794 / 1123' }}>
                     <ScaledDocument data={base.data} design={base.design} firstPageOnly />
@@ -135,7 +142,7 @@ export function Tailor({ resumes, preselect }: { resumes: TailorResume[]; presel
                       <span className={cn('grid size-7 flex-none place-items-center rounded-lg', r.id === cvId ? 'bg-cobalt text-white' : 'bg-cloud text-mute')}>{r.id === cvId ? <Check size={14} /> : <FileText size={14} />}</span>
                       <span className="min-w-0">
                         <span className="block truncate text-[13.5px] font-bold">{r.title}</span>
-                        <span className="block truncate text-[12px] text-mute">{r.kind === 'tailored' && r.jobCompany ? `Adattato per ${r.jobCompany}` : `Modificato ${when(r.updatedAt)}`}</span>
+                        <span className="block truncate text-[12px] text-mute">{r.kind === 'tailored' && r.jobCompany ? m.tailoredFor(r.jobCompany) : m.edited(when(r.updatedAt, locale))}</span>
                       </span>
                     </button>
                   ))}
@@ -144,28 +151,28 @@ export function Tailor({ resumes, preselect }: { resumes: TailorResume[]; presel
 
               <div className="space-y-5 rounded-3xl bg-white p-6 shadow-card sm:p-7">
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="Ruolo" value={jobTitle} onChange={setJobTitle} placeholder="Es. Data analyst" maxLength={200} />
-                  <Field label="Azienda" value={jobCompany} onChange={setJobCompany} placeholder="Es. Intesa Sanpaolo" maxLength={200} />
+                  <Field label={m.role} value={jobTitle} onChange={setJobTitle} placeholder={m.rolePlaceholder} maxLength={200} />
+                  <Field label={m.company} value={jobCompany} onChange={setJobCompany} placeholder={m.companyPlaceholder} maxLength={200} />
                 </div>
                 <div className="max-w-sm">
-                  <Segmented value={mode} onChange={setMode} options={[{ id: 'text', label: 'Incolla il testo' }, { id: 'url', label: 'Da un link' }]} />
+                  <Segmented value={mode} onChange={setMode} options={[{ id: 'text', label: m.pasteText }, { id: 'url', label: m.fromLink }]} />
                 </div>
                 <AnimatePresence mode="wait" initial={false}>
                   {mode === 'url' ? (
                     <motion.div key="url" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="flex flex-wrap items-end gap-3">
-                      <Field label="Link all’annuncio" value={url} onChange={setUrl} placeholder="https://..." type="url" inputMode="url" className="min-w-0 flex-1" onKeyDown={(e) => { if (e.key === 'Enter' && url.trim()) fetchAd(); }} />
-                      <Button variant="ink" onClick={fetchAd} disabled={!url.trim() || fetching}>{fetching ? <Loader2 size={15} className="animate-spin" /> : <Link2 size={15} />} Recupera il testo</Button>
-                      <p className="w-full text-[12.5px] text-mute">Alcuni siti bloccano la lettura automatica: in quel caso copia e incolla il testo.</p>
+                      <Field label={m.adLink} value={url} onChange={setUrl} placeholder="https://..." type="url" inputMode="url" className="min-w-0 flex-1" onKeyDown={(e) => { if (e.key === 'Enter' && url.trim()) fetchAd(); }} />
+                      <Button variant="ink" onClick={fetchAd} disabled={!url.trim() || fetching}>{fetching ? <Loader2 size={15} className="animate-spin" /> : <Link2 size={15} />} {m.fetchText}</Button>
+                      <p className="w-full text-[12.5px] text-mute">{m.blockedHint}</p>
                     </motion.div>
                   ) : (
                     <motion.div key="text" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-                      <Area label="Testo dell’annuncio" value={ad} onChange={setAd} minRows={10} maxLength={20000} placeholder="Incolla descrizione, requisiti e competenze richieste." hint={ad.trim().length < MIN_AD ? `Servono almeno ${MIN_AD} caratteri (${ad.trim().length}).` : `${ad.trim().length.toLocaleString('it-IT')} caratteri`} />
+                      <Area label={m.adText} value={ad} onChange={setAd} minRows={10} maxLength={20000} placeholder={m.adPlaceholder} hint={ad.trim().length < MIN_AD ? m.minChars(MIN_AD, ad.trim().length) : m.chars(ad.trim().length.toLocaleString(INTL[locale]))} />
                     </motion.div>
                   )}
                 </AnimatePresence>
                 <ErrorBox msg={error} />
                 <div className="flex justify-end border-t border-line pt-5">
-                  <Button onClick={analyse} disabled={!base || ad.trim().length < MIN_AD} size="lg">Analizza l’annuncio <ArrowRight size={16} /></Button>
+                  <Button onClick={analyse} disabled={!base || ad.trim().length < MIN_AD} size="lg">{m.analyse} <ArrowRight size={16} /></Button>
                 </div>
               </div>
             </motion.div>
@@ -175,10 +182,10 @@ export function Tailor({ resumes, preselect }: { resumes: TailorResume[]; presel
             <motion.div key="busy" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.5, ease: EASE }} className="mt-8 grid items-center gap-10 rounded-3xl bg-white p-8 shadow-card sm:p-10 md:grid-cols-[auto_1fr]">
               <Scanner />
               <div>
-                <p className="text-xl font-bold tracking-[-0.02em]">Sto confrontando “{base?.title}” con l’annuncio</p>
-                <p className="mt-1 font-body text-[14px] text-mute">Di solito ci vogliono 20-40 secondi.</p>
-                <div className="mt-6"><Progress steps={STEPS} step={step} /></div>
-                <button type="button" onClick={() => { abort.current?.abort(); setPhase('input'); }} className="mt-7 text-[13.5px] font-bold text-mute hover:text-ink">Annulla</button>
+                <p className="text-xl font-bold tracking-[-0.02em]">{m.comparing(base?.title ?? '')}</p>
+                <p className="mt-1 font-body text-[14px] text-mute">{m.duration}</p>
+                <div className="mt-6"><Progress steps={m.steps} step={step} /></div>
+                <button type="button" onClick={() => { abort.current?.abort(); setPhase('input'); }} className="mt-7 text-[13.5px] font-bold text-mute hover:text-ink">{m.cancel}</button>
               </div>
             </motion.div>
           )}
@@ -193,7 +200,7 @@ export function Tailor({ resumes, preselect }: { resumes: TailorResume[]; presel
 }
 
 function Stepper({ stage }: { stage: number }) {
-  const labels = ['Annuncio', 'Analisi', 'CV adattato'];
+  const labels = useT(tailorMessages).stages;
   return (
     <ol className="mt-8 flex flex-wrap items-center gap-2">
       {labels.map((l, i) => (
@@ -238,12 +245,13 @@ const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,
 function ResultView({ base, ad, result, creating, error, onBack, onCreate }: {
   base: TailorResume; ad: string; result: Result; creating: boolean; error: string; onBack: () => void; onCreate: () => void;
 }) {
+  const m = useT(tailorMessages);
   // The API reports what is missing; what matches is the CV's own skills
-  // that the ad also mentions.
+  // that the ad also mentions. Skills live in skillGroups (`skills` is derived).
   const found = useMemo(() => {
     const hay = norm(ad);
     const missing = new Set(result.missingKeywords.map(norm));
-    const all = [...result.resume.skillGroups.flatMap((g) => g.skills), ...result.resume.skills, ...base.data.skills];
+    const all = [...result.resume.skillGroups, ...base.data.skillGroups].flatMap((g) => g.skills);
     const seen = new Set<string>();
     return all.filter((s) => {
       const k = norm(s.trim());
@@ -251,10 +259,10 @@ function ResultView({ base, ad, result, creating, error, onBack, onCreate }: {
       seen.add(k);
       return new RegExp(`(^|[^\\p{L}\\p{N}])${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}\\p{N}])`, 'u').test(hay);
     }).slice(0, 16);
-  }, [ad, result, base.data.skills]);
+  }, [ad, result, base.data.skillGroups]);
 
   const score = Math.round(result.matchScore);
-  const verdict = score >= 75 ? 'Profilo molto in linea con l’annuncio.' : score >= 50 ? 'Buona base: vale la pena candidarsi, curando i punti mancanti.' : 'Corrispondenza bassa: valuta se l’annuncio fa per te o cosa puoi aggiungere.';
+  const verdict = score >= 75 ? m.verdictHigh : score >= 50 ? m.verdictMid : m.verdictLow;
   const summaryChanged = result.resume.summary.trim() && result.resume.summary.trim() !== base.data.summary.trim();
 
   return (
@@ -262,21 +270,21 @@ function ResultView({ base, ad, result, creating, error, onBack, onCreate }: {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
         <div className="flex flex-col items-center justify-center rounded-3xl bg-white p-8 text-center shadow-card">
           <ScoreRing value={score} />
-          <p className="mt-5 text-[17px] font-bold tracking-[-0.01em]">Corrispondenza con l’annuncio</p>
+          <p className="mt-5 text-[17px] font-bold tracking-[-0.01em]">{m.matchTitle}</p>
           <p className="mt-1 max-w-xs font-body text-[14px] text-mute">{verdict}</p>
         </div>
         <div className="space-y-6 rounded-3xl bg-white p-6 shadow-card sm:p-7">
-          <KeywordGroup title="Già presenti nel tuo CV" items={found} tone="teal" empty="Nessuna competenza del CV compare testualmente nell’annuncio." />
-          <KeywordGroup title="Richieste ma non presenti" items={result.missingKeywords} tone="coral" empty="L’annuncio non chiede nulla che manchi nel CV." />
+          <KeywordGroup title={m.foundTitle} items={found} tone="teal" empty={m.foundEmpty} />
+          <KeywordGroup title={m.missingTitle} items={result.missingKeywords} tone="coral" empty={m.missingEmpty} />
           {result.missingKeywords.length > 0 && (
-            <p className="rounded-xl bg-saffron-soft px-4 py-3 text-[13px] leading-relaxed text-ink-2">Le parole mancanti non vengono aggiunte in automatico. Inseriscile nell’editor solo se corrispondono a cose che sai fare davvero.</p>
+            <p className="rounded-xl bg-saffron-soft px-4 py-3 text-[13px] leading-relaxed text-ink-2">{m.missingNote}</p>
           )}
         </div>
       </div>
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div className="rounded-3xl bg-white p-6 shadow-card sm:p-7">
-          <h2 className="text-xl font-bold tracking-[-0.02em]">Cosa cambia nella copia</h2>
+          <h2 className="text-xl font-bold tracking-[-0.02em]">{m.changesTitle}</h2>
           {result.changes.length ? (
             <div className="mt-5 space-y-3">
               {result.changes.map((c, i) => (
@@ -285,16 +293,16 @@ function ResultView({ base, ad, result, creating, error, onBack, onCreate }: {
                 </motion.p>
               ))}
             </div>
-          ) : <p className="mt-3 font-body text-[14px] text-mute">Il CV è già allineato: la copia mantiene i contenuti attuali.</p>}
+          ) : <p className="mt-3 font-body text-[14px] text-mute">{m.noChanges}</p>}
 
           {summaryChanged && (
             <div className="mt-7 grid gap-3 sm:grid-cols-2">
               <div className="rounded-2xl bg-cloud p-4">
-                <p className="flex items-center gap-1.5 text-[12px] font-bold text-mute"><Minus size={13} /> Profilo attuale</p>
-                <p className="mt-2 line-clamp-[8] font-body text-[13.5px] leading-relaxed text-mute">{base.data.summary || 'Vuoto'}</p>
+                <p className="flex items-center gap-1.5 text-[12px] font-bold text-mute"><Minus size={13} /> {m.currentSummary}</p>
+                <p className="mt-2 line-clamp-[8] font-body text-[13.5px] leading-relaxed text-mute">{base.data.summary || m.empty}</p>
               </div>
               <div className="rounded-2xl bg-teal-soft/70 p-4">
-                <p className="flex items-center gap-1.5 text-[12px] font-bold text-teal-deep"><Plus size={13} /> Profilo adattato</p>
+                <p className="flex items-center gap-1.5 text-[12px] font-bold text-teal-deep"><Plus size={13} /> {m.tailoredSummary}</p>
                 <p className="mt-2 line-clamp-[8] font-body text-[13.5px] leading-relaxed text-ink">{result.resume.summary}</p>
               </div>
             </div>
@@ -305,17 +313,17 @@ function ResultView({ base, ad, result, creating, error, onBack, onCreate }: {
           <div className="overflow-hidden rounded-[6px] ring-1 ring-black/5" style={{ aspectRatio: '794 / 1123' }}>
             <ScaledDocument data={result.resume} design={base.design} firstPageOnly />
           </div>
-          <p className="mt-3 text-center text-[12.5px] text-mute">Anteprima della copia, con lo stesso modello di “{base.title}”</p>
+          <p className="mt-3 text-center text-[12.5px] text-mute">{m.previewNote(base.title)}</p>
         </div>
       </div>
 
       <ErrorBox msg={error} />
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-ink p-5 text-white sm:p-6">
-        <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-[13.5px] font-bold text-white/70 hover:text-white"><ArrowLeft size={15} /> Modifica l’annuncio</button>
+        <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-[13.5px] font-bold text-white/70 hover:text-white"><ArrowLeft size={15} /> {m.editAd}</button>
         <div className="flex items-center gap-4">
-          <p className="hidden text-[13.5px] text-white/60 sm:block">Viene creata una copia: il CV originale non cambia.</p>
+          <p className="hidden text-[13.5px] text-white/60 sm:block">{m.copyNote}</p>
           <button type="button" onClick={onCreate} disabled={creating} className="inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 text-[14.5px] font-bold text-ink transition-colors hover:bg-saffron disabled:opacity-60">
-            {creating ? <Loader2 size={16} className="animate-spin" /> : null} Crea CV adattato <ArrowRight size={16} />
+            {creating ? <Loader2 size={16} className="animate-spin" /> : null} {m.createTailored} <ArrowRight size={16} />
           </button>
         </div>
       </div>
@@ -324,6 +332,7 @@ function ResultView({ base, ad, result, creating, error, onBack, onCreate }: {
 }
 
 function ScoreRing({ value }: { value: number }) {
+  const m = useT(tailorMessages);
   const reduce = useReducedMotion();
   const mv = useMotionValue(0);
   const shown = useTransform(mv, (v) => Math.round(v));
@@ -334,7 +343,7 @@ function ScoreRing({ value }: { value: number }) {
   }, [mv, value, reduce]);
   const tone = value >= 75 ? 'var(--color-teal)' : value >= 50 ? 'var(--color-saffron)' : 'var(--color-coral)';
   return (
-    <span className="relative grid size-44 place-items-center" role="img" aria-label={`Corrispondenza ${value} su 100`}>
+    <span className="relative grid size-44 place-items-center" role="img" aria-label={m.scoreLabel(value)}>
       <svg viewBox="0 0 40 40" className="absolute inset-0 -rotate-90">
         <circle cx="20" cy="20" r="17" fill="none" stroke="var(--color-cloud)" strokeWidth="3" />
         <motion.circle cx="20" cy="20" r="17" fill="none" stroke={tone} strokeWidth="3" strokeLinecap="round" pathLength={100} strokeDasharray="100 100" style={{ strokeDashoffset: offset }} />

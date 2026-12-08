@@ -6,44 +6,48 @@ import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import { ArrowRight } from 'lucide-react';
 import { TemplateThumb } from '@/components/cv/TemplateThumb';
 import { TEMPLATES } from '@/templates/registry';
-import { ACCENT_HEX } from '@/templates/tokens';
+import { ACCENT_HEX, ACCENT_NAMES } from '@/templates/tokens';
+import { templateDescription } from '@/templates/descriptions';
+import { sampleFor } from '@/templates/sample';
+import { useLocale, useT } from '@/lib/i18n/client';
+import { FILTER_PARAM, FILTER_SLUGS, createHref, filterFromSlug, type FilterId } from './filters';
+import { galleryMessages } from './messages';
 import type { TemplateDef } from '@/templates/engine';
 import type { Accent } from '@/lib/resume/schema';
 import { cn } from '@/lib/cn';
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
-export const FILTERS = [
-  { id: 'tutti', label: 'Tutti', test: () => true },
-  { id: 'una-colonna', label: 'Una colonna', test: (t: TemplateDef) => t.layout === 'single' },
-  { id: 'due-colonne', label: 'Due colonne', test: (t: TemplateDef) => t.layout === 'two-column' },
-  { id: 'creativi', label: 'Creativi', test: (t: TemplateDef) => t.layout === 'creative' },
-  { id: 'europass', label: 'Europass', test: (t: TemplateDef) => t.layout === 'europass' },
-  { id: 'senza-foto', label: 'Senza foto', test: (t: TemplateDef) => !t.photo },
-  { id: 'ats', label: 'Più leggibili', test: (t: TemplateDef) => t.ats === 3 },
-] as const;
+export const FILTERS: { id: FilterId; test: (t: TemplateDef) => boolean }[] = [
+  { id: 'all', test: () => true },
+  { id: 'single', test: (t) => t.layout === 'single' },
+  { id: 'two-column', test: (t) => t.layout === 'two-column' },
+  { id: 'creative', test: (t) => t.layout === 'creative' },
+  { id: 'europass', test: (t) => t.layout === 'europass' },
+  { id: 'no-photo', test: (t) => !t.photo },
+  { id: 'ats', test: (t) => t.ats === 3 },
+];
 
 const SWATCHES: Accent[] = ['cobalt', 'coral', 'saffron', 'teal', 'violet', 'ink'];
 
-const LAYOUT_LABEL: Record<TemplateDef['layout'], string> = {
-  single: 'Una colonna', 'two-column': 'Due colonne', creative: 'Creativo', europass: 'Europass',
-};
-
+/** `initial` is the filter slug from the URL, in either language. */
 export function Gallery({ initial }: { initial: string }) {
-  const [filter, setFilter] = useState(FILTERS.some((f) => f.id === initial) ? initial : 'tutti');
+  const locale = useLocale();
+  const m = useT(galleryMessages);
+  const [filter, setFilter] = useState<FilterId>(filterFromSlug(initial));
   const list = useMemo(() => TEMPLATES.filter(FILTERS.find((f) => f.id === filter)!.test), [filter]);
 
-  const pick = (id: string) => {
+  const pick = (id: FilterId) => {
     setFilter(id);
     const url = new URL(window.location.href);
-    if (id === 'tutti') url.searchParams.delete('filtro'); else url.searchParams.set('filtro', id);
+    if (id === 'all') url.searchParams.delete(FILTER_PARAM[locale]); else url.searchParams.set(FILTER_PARAM[locale], FILTER_SLUGS[locale][id]);
     window.history.replaceState(null, '', url);
   };
 
   return (
     <>
       <LayoutGroup>
-        <div className="sticky top-24 z-20 -mx-2 mb-12 flex gap-1.5 overflow-x-auto rounded-full bg-white/85 p-1.5 shadow-card ring-1 ring-black/5 backdrop-blur-xl [scrollbar-width:none] md:mx-0 md:w-fit" role="tablist" aria-label="Filtra i modelli">
+        <div className="sticky top-24 z-20 -mx-2 mb-12 flex gap-1.5 overflow-x-auto rounded-full bg-white/85 p-1.5 shadow-card ring-1 ring-black/5 backdrop-blur-xl [scrollbar-width:none] md:mx-0 md:w-fit" role="tablist" aria-label={m.filterAria}>
           {FILTERS.map((f) => (
             <button
               key={f.id}
@@ -53,7 +57,7 @@ export function Gallery({ initial }: { initial: string }) {
               className={cn('relative shrink-0 rounded-full px-4 py-2 text-[14px] font-bold transition-colors', filter === f.id ? 'text-white' : 'text-ink-2 hover:text-ink')}
             >
               {filter === f.id && <motion.span layoutId="gallery-pill" className="absolute inset-0 rounded-full bg-ink" transition={{ type: 'spring', stiffness: 420, damping: 34 }} />}
-              <span className="relative">{f.label}</span>
+              <span className="relative">{m.filters[f.id]}</span>
             </button>
           ))}
         </div>
@@ -74,22 +78,24 @@ export function Gallery({ initial }: { initial: string }) {
           ))}
         </AnimatePresence>
       </motion.ul>
-      {list.length === 0 && <p className="py-20 text-center text-mute">Nessun modello con questi criteri.</p>}
+      {list.length === 0 && <p className="py-20 text-center text-mute">{m.empty}</p>}
     </>
   );
 }
 
 function Card({ t }: { t: TemplateDef }) {
   const [accent, setAccent] = useState<Accent>(t.defaults.accent);
+  const locale = useLocale();
+  const m = useT(galleryMessages);
   return (
     <article className="group">
-      <Link href={`/crea-cv?modello=${t.id}&colore=${accent}`} className="relative block" aria-label={`Usa il modello ${t.name}`}>
+      <Link href={createHref(locale, t.id, accent)} className="relative block" aria-label={m.useAria(t.name)}>
         <div className="relative rounded-2xl bg-cloud p-5 transition-colors duration-500 group-hover:bg-[color-mix(in_srgb,var(--c)_12%,white)]" style={{ ['--c' as string]: ACCENT_HEX[accent].main }}>
           <div className="shadow-paper transition-transform duration-700 ease-[var(--ease-out-expo)] group-hover:-translate-y-2 group-hover:rotate-[-0.6deg]">
-            <TemplateThumb id={t.id} accent={accent} />
+            <TemplateThumb id={t.id} accent={accent} data={sampleFor(locale)} />
           </div>
           <span className="pointer-events-none absolute inset-x-5 bottom-5 flex translate-y-3 items-center justify-center gap-2 rounded-full bg-ink py-3.5 text-[14px] font-bold text-white opacity-0 shadow-lift transition-all duration-500 ease-[var(--ease-out-expo)] group-hover:translate-y-0 group-hover:opacity-100">
-            Usa questo modello <ArrowRight size={15} />
+            {m.useThis} <ArrowRight size={15} />
           </span>
         </div>
       </Link>
@@ -98,11 +104,11 @@ function Card({ t }: { t: TemplateDef }) {
           <h2 className="text-xl font-bold tracking-[-0.02em]">{t.name}</h2>
           <Swatches t={t} accent={accent} setAccent={setAccent} />
         </div>
-        <p className="mt-1.5 font-body text-[14px] leading-relaxed text-mute">{t.description}</p>
+        <p className="mt-1.5 font-body text-[14px] leading-relaxed text-mute">{templateDescription(t, locale)}</p>
         <div className="mt-3 flex flex-wrap gap-1.5 text-[12px] font-bold text-ink-2">
-          <Tag>{LAYOUT_LABEL[t.layout]}</Tag>
-          <Tag>{t.photo ? 'Con foto' : 'Senza foto'}</Tag>
-          {t.ats === 3 && <Tag tone>Massima leggibilità</Tag>}
+          <Tag>{m.layout[t.layout]}</Tag>
+          <Tag>{t.photo ? m.withPhoto : m.noPhoto}</Tag>
+          {t.ats === 3 && <Tag tone>{m.topAts}</Tag>}
         </div>
       </div>
     </article>
@@ -110,14 +116,16 @@ function Card({ t }: { t: TemplateDef }) {
 }
 
 function Swatches({ t, accent, setAccent }: { t: TemplateDef; accent: Accent; setAccent: (a: Accent) => void }) {
+  const locale = useLocale();
+  const m = useT(galleryMessages);
   return (
-        <div className="flex shrink-0 gap-0.5" role="radiogroup" aria-label={`Colore del modello ${t.name}`}>
+        <div className="flex shrink-0 gap-0.5" role="radiogroup" aria-label={m.colorAria(t.name)}>
           {SWATCHES.map((a) => (
             <button
               key={a}
               role="radio"
               aria-checked={accent === a}
-              aria-label={ACCENT_HEX[a].label}
+              aria-label={ACCENT_NAMES[locale][a]}
               onClick={() => setAccent(a)}
               className="relative grid size-6 place-items-center"
             >

@@ -9,10 +9,13 @@ import { ButtonLink } from '@/components/ui/Button';
 import { Magnetic } from '@/components/motion/Magnetic';
 import { RevealText } from '@/components/motion/Reveal';
 import { ScaledDocument } from '@/components/cv/ScaledDocument';
-import { SAMPLE } from '@/templates/sample';
+import { sampleFor } from '@/templates/sample';
 import { defaultDesign, type Accent, type Design, type ResumeData } from '@/lib/resume/schema';
 import { ACCENT_HEX } from '@/templates/tokens';
 import { getTemplate } from '@/templates/registry';
+import { useHref, useLocale, useT } from '@/lib/i18n/client';
+import type { Locale } from '@/lib/i18n';
+import { heroMessages } from './messages';
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
@@ -29,7 +32,7 @@ const CYCLE: { template: string; accent: Accent }[] = [
 const SWATCHES: Accent[] = ['cobalt', 'teal', 'saffron', 'violet', 'coral'];
 
 /** Builds the sample CV up step by step: name typed, then each section. */
-function useWritingDocument(active: boolean): { data: ResumeData; done: boolean } {
+function useWritingDocument(active: boolean, locale: Locale): { data: ResumeData; done: boolean } {
   const [step, setStep] = useState(active ? 0 : 999);
   useEffect(() => {
     if (!active) return;
@@ -38,7 +41,7 @@ function useWritingDocument(active: boolean): { data: ResumeData; done: boolean 
   }, [active]);
 
   return useMemo(() => {
-    const full = SAMPLE;
+    const full = sampleFor(locale);
     const name = `${full.personal.firstName} ${full.personal.lastName}`;
     const typed = name.slice(0, Math.min(name.length, step));
     const [first, ...rest] = typed.split(' ');
@@ -60,17 +63,21 @@ function useWritingDocument(active: boolean): { data: ResumeData; done: boolean 
       experience: full.experience.slice(0, after > 9 ? Math.min(full.experience.length, Math.floor((after - 9) / 3) + 1) : 0),
       education: after > 17 ? full.education : [],
       skills: after > 19 ? full.skills : [],
+      skillGroups: after > 19 ? full.skillGroups : [],
       languages: after > 21 ? full.languages : [],
       certifications: [],
       privacyClause: false,
     };
     return { data, done: after > 21 };
-  }, [step]);
+  }, [step, locale]);
 }
 
 export function Hero() {
   const reduce = useReducedMotion() ?? false;
-  const { data, done } = useWritingDocument(!reduce);
+  const locale = useLocale();
+  const m = useT(heroMessages);
+  const to = useHref();
+  const { data, done } = useWritingDocument(!reduce, locale);
   const [i, setI] = useState(0);
 
   useEffect(() => {
@@ -112,9 +119,9 @@ export function Hero() {
       <div className="relative mx-auto grid max-w-7xl items-center gap-16 px-6 lg:grid-cols-[1.05fr_1fr]">
         <div className="relative z-10">
           <h1 className="text-[clamp(2.9rem,7.2vw,6.2rem)] font-bold leading-[0.98] tracking-[-0.045em]">
-            <RevealText text="Il curriculum che ti porta" />{' '}
+            <RevealText text={m.titleA} />{' '}
             <span className="relative inline-block whitespace-nowrap">
-              <RevealText text="al colloquio." delay={0.3} />
+              <RevealText text={m.titleB} delay={0.3} />
               <motion.svg
                 aria-hidden viewBox="0 0 300 24" preserveAspectRatio="none"
                 className="absolute -bottom-[0.12em] left-0 h-[0.22em] w-full overflow-visible"
@@ -136,16 +143,15 @@ export function Hero() {
             initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.7, duration: 0.9, ease: EASE }}
             className="mt-8 max-w-xl font-body text-lg leading-relaxed text-mute md:text-xl"
           >
-            Scrivi una volta, scegli tra dodici modelli e scarica un PDF identico all&rsquo;anteprima.
-            In italiano, leggibile dai software di selezione, senza abbonamenti.
+            {m.lead}
           </motion.p>
 
           <motion.div
             initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.85, duration: 0.9, ease: EASE }}
             className="mt-10 flex flex-wrap items-center gap-3"
           >
-            <Magnetic><ButtonLink href="/crea-cv" size="lg" icon={<ArrowRight size={18} />}>Crea il tuo CV</ButtonLink></Magnetic>
-            <ButtonLink href="/modelli-cv" size="lg" variant="outline">Vedi i modelli</ButtonLink>
+            <Magnetic><ButtonLink href={to('create')} size="lg" icon={<ArrowRight size={18} />}>{m.create}</ButtonLink></Magnetic>
+            <ButtonLink href={to('templates')} size="lg" variant="outline">{m.templates}</ButtonLink>
           </motion.div>
 
           <motion.p
@@ -153,7 +159,7 @@ export function Hero() {
             transition={{ duration: 0.7, delay: 1.05, ease: EASE }}
             className="mt-10 max-w-md font-body text-[14px] leading-relaxed text-mute"
           >
-            Gratis fino al download. Puoi partire dal CV che hai già, anche in formato Europass o per la Pubblica Amministrazione.
+            {m.note}
           </motion.p>
         </div>
 
@@ -195,7 +201,7 @@ export function Hero() {
           {/* Floating cards */}
           <Float style={p1} className="-left-4 -top-7 sm:-left-12" delay={1.4}>
             <div className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3 shadow-lift ring-1 ring-black/5">
-              <span className="text-[12px] font-medium text-mute">Modello</span>
+              <span className="text-[12px] font-medium text-mute">{m.template}</span>
               <span className="relative h-5 w-24 overflow-hidden text-[15px] font-bold">
                 <AnimatePresence mode="popLayout" initial={false}>
                   <motion.span key={look.template} className="absolute inset-0"
@@ -221,13 +227,13 @@ export function Hero() {
           </Float>
 
           <Float style={p3} className="-left-4 bottom-24 sm:-left-20" delay={1.8}>
-            <ScoreCard hex={hex} />
+            <ScoreCard hex={hex} label={m.score} sub={m.scoreSub} />
           </Float>
 
           <Float style={p4} className="-bottom-5 right-6" delay={2}>
             <div className="flex items-center gap-3 rounded-2xl bg-ink px-4 py-3 text-white shadow-lift">
               <span className="grid size-9 place-items-center rounded-xl" style={{ background: hex }}><FileDown size={18} /></span>
-              <span className="text-[13px] leading-tight"><b className="block text-[14px]">PDF pronto</b><span className="text-white/60">identico all&rsquo;anteprima</span></span>
+              <span className="text-[13px] leading-tight"><b className="block text-[14px]">{m.pdfReady}</b><span className="text-white/60">{m.pdfSame}</span></span>
             </div>
           </Float>
         </motion.div>
@@ -257,7 +263,7 @@ function Float({ children, className, style, delay }: {
   );
 }
 
-function ScoreCard({ hex }: { hex: string }) {
+function ScoreCard({ hex, label, sub }: { hex: string; label: string; sub: string }) {
   const score = 94;
   const C = 2 * Math.PI * 20;
   return (
@@ -273,7 +279,7 @@ function ScoreCard({ hex }: { hex: string }) {
         />
         <text x="26" y="30.5" textAnchor="middle" className="fill-ink text-[13px] font-bold">{score}</text>
       </svg>
-      <span className="text-[13px] leading-tight"><b className="block text-[14px]">Leggibilità</b><span className="text-mute">software di selezione</span></span>
+      <span className="text-[13px] leading-tight"><b className="block text-[14px]">{label}</b><span className="text-mute">{sub}</span></span>
     </div>
   );
 }

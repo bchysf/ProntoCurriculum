@@ -7,6 +7,8 @@ import { Logo } from '@/components/ui/Logo';
 import { TemplateThumb } from '@/components/cv/TemplateThumb';
 import type { Accent } from '@/lib/resume/schema';
 import type { ReactNode } from 'react';
+import { useHref, useT } from '@/lib/i18n/client';
+import { authMessages } from './messages';
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 const CYCLE: { accent: Accent; bg: string }[] = [
@@ -22,6 +24,8 @@ const FAN = [
 ];
 
 export function AuthShell({ title, lead, side, children }: { title: string; lead: ReactNode; side: string; children: ReactNode }) {
+  const t = useT(authMessages);
+  const to = useHref();
   const reduce = useReducedMotion();
   const [i, setI] = useState(0);
   useEffect(() => {
@@ -34,7 +38,7 @@ export function AuthShell({ title, lead, side, children }: { title: string; lead
   return (
     <div className="grid min-h-svh lg:grid-cols-[1fr_1.05fr]">
       <div className="flex flex-col px-6 py-6 sm:px-12">
-        <Link href="/" aria-label="ProntoCurriculum, pagina iniziale" className="w-fit"><Logo /></Link>
+        <Link href={to('home')} aria-label={t.homeLabel} className="w-fit"><Logo /></Link>
         <motion.div
           initial={{ opacity: 0, y: 28 }}
           animate={{ opacity: 1, y: 0 }}

@@ -4,13 +4,100 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowRight, Copy, FileUp, Mail, MoreHorizontal, PenLine, Target, Trash2, Unlock } from 'lucide-react';
+import { ArrowRight, Copy, FileUp, Mail, MoreHorizontal, PenLine, Target, Trash2, Unlock, UserRound } from 'lucide-react';
 import { ScaledDocument } from '@/components/cv/ScaledDocument';
 import { TemplateThumb } from '@/components/cv/TemplateThumb';
 import { runChecks, score } from '@/components/editor/CheckPanel';
-import type { Design, ResumeData } from '@/lib/resume/schema';
+import type { Design, ProfileData, ResumeData } from '@/lib/resume/schema';
+import { profileCompleteness, profileHasContent } from '@/lib/profile/assemble';
 import { api } from '@/lib/client/api';
+import { defineMessages, INTL, type Locale } from '@/lib/i18n';
+import { useHref, useLocale, useT } from '@/lib/i18n/client';
 import { cn } from '@/lib/cn';
+
+const messages = defineMessages(
+  {
+    hello: (n: string) => `Ciao ${n}.`,
+    title: 'I tuoi documenti.',
+    empty: 'Iniziamo dal curriculum: ci vogliono pochi minuti.',
+    summary: (cvs: number, apps: number) => `${cvs} curriculum e ${apps} ${apps === 1 ? 'candidatura' : 'candidature'} in corso.`,
+    actions: {
+      newCv: ['Nuovo CV', 'Dal tuo profilo o da zero'],
+      import: ['Importa un CV', 'PDF, Word o LinkedIn'],
+      tailor: ['Adatta a un annuncio', 'Parole chiave e corrispondenza'],
+      letter: ['Lettera di presentazione', 'Partendo dal tuo CV'],
+    },
+    profile: {
+      startTitle: 'Comincia dal tuo profilo',
+      startText: 'Scrivi una volta esperienze, studi e competenze: ogni CV partirà già compilato, e tu scegli cosa includere.',
+      start: 'Crea il profilo',
+      title: (n: number) => `Profilo completo al ${n}%`,
+      text: 'Ogni nuovo CV parte da qui.',
+      open: 'Apri il profilo',
+    },
+    nudge: (t: string, n: number) => `“${t}” è completo al ${n}%`,
+    nudgeText: 'Apri il pannello Controllo nell’editor per vedere cosa manca.',
+    complete: 'Completa',
+    cvs: 'Curriculum',
+    edit: 'Modifica',
+    editTitle: (t: string) => `Modifica ${t}`,
+    match: (n: number) => `${n}% con l’annuncio`,
+    unlocked: 'Sbloccato',
+    edited: (w: string) => `Modificato ${w}`,
+    more: 'Altre azioni',
+    rename: 'Rinomina',
+    duplicate: 'Duplica',
+    copySuffix: '(copia)',
+    tailor: 'Adatta a un annuncio',
+    remove: 'Elimina',
+    confirm: 'Conferma eliminazione',
+    emptyTitle: 'Il tuo primo CV, in pochi minuti.',
+    emptyText: 'Importa quello che hai già o parti da zero. Il primo download è incluso.',
+    emptyCta: 'Crea il CV',
+    justNow: 'adesso',
+  },
+  {
+    hello: (n: string) => `Hello ${n}.`,
+    title: 'Your documents.',
+    empty: 'Let’s start with your CV: it takes a few minutes.',
+    summary: (cvs: number, apps: number) => `${cvs} ${cvs === 1 ? 'CV' : 'CVs'} and ${apps} ${apps === 1 ? 'application' : 'applications'} in progress.`,
+    actions: {
+      newCv: ['New CV', 'From your profile or from scratch'],
+      import: ['Import a CV', 'PDF, Word or LinkedIn'],
+      tailor: ['Tailor to a job', 'Keywords and match'],
+      letter: ['Cover letter', 'Built from your CV'],
+    },
+    profile: {
+      startTitle: 'Start with your profile',
+      startText: 'Write your roles, education and skills once: every CV then starts filled in, and you choose what to include.',
+      start: 'Create your profile',
+      title: (n: number) => `Profile ${n}% complete`,
+      text: 'Every new CV starts from here.',
+      open: 'Open your profile',
+    },
+    nudge: (t: string, n: number) => `“${t}” is ${n}% complete`,
+    nudgeText: 'Open the Check panel in the editor to see what is missing.',
+    complete: 'Finish it',
+    cvs: 'CVs',
+    edit: 'Edit',
+    editTitle: (t: string) => `Edit ${t}`,
+    match: (n: number) => `${n}% job match`,
+    unlocked: 'Unlocked',
+    edited: (w: string) => `Edited ${w}`,
+    more: 'More actions',
+    rename: 'Rename',
+    duplicate: 'Duplicate',
+    copySuffix: '(copy)',
+    tailor: 'Tailor to a job',
+    remove: 'Delete',
+    confirm: 'Confirm delete',
+    emptyTitle: 'Your first CV, in a few minutes.',
+    emptyText: 'Import the one you have or start from scratch. Your first download is included.',
+    emptyCta: 'Create your CV',
+    justNow: 'just now',
+  },
+);
+type M = (typeof messages)['it'];
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
@@ -19,50 +106,55 @@ export type DocItem = {
   matchScore: number | null; unlocked: boolean; data: ResumeData; design: Design;
 };
 
-const when = (iso: string) => {
+function when(iso: string, locale: Locale, justNow: string) {
   const d = new Date(iso), diff = (Date.now() - d.getTime()) / 1000;
-  if (diff < 60) return 'adesso';
-  if (diff < 3600) return `${Math.floor(diff / 60)} min fa`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)} ore fa`;
-  if (diff < 172800) return 'ieri';
-  return d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
-};
+  const rtf = new Intl.RelativeTimeFormat(INTL[locale], { numeric: 'auto' });
+  if (diff < 60) return justNow;
+  if (diff < 3600) return rtf.format(-Math.floor(diff / 60), 'minute');
+  if (diff < 86400) return rtf.format(-Math.floor(diff / 3600), 'hour');
+  if (diff < 172800) return rtf.format(-1, 'day');
+  return d.toLocaleDateString(INTL[locale], { day: 'numeric', month: 'short', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
+}
 
-export function Documents({ firstName, items, applications }: { firstName: string; items: DocItem[]; applications: number }) {
+export function Documents({ firstName, items, applications, profile }: { firstName: string; items: DocItem[]; applications: number; profile: ProfileData }) {
+  const m = useT(messages);
+  const to = useHref();
   const latest = items[0];
   const latestScore = latest ? score(runChecks(latest.data, latest.design)) : 0;
   return (
     <div className="mx-auto max-w-6xl">
       <motion.h1 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: EASE }} className="text-[clamp(2.2rem,4.4vw,3.4rem)] font-bold leading-[1] tracking-[-0.04em]">
-        {firstName ? `Ciao ${firstName}.` : 'I tuoi documenti.'}
+        {firstName ? m.hello(firstName) : m.title}
       </motion.h1>
       <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.2 }} className="mt-3 font-body text-[16px] text-mute">
-        {items.length === 0 ? 'Iniziamo dal curriculum: ci vogliono pochi minuti.' : `${items.length} ${items.length === 1 ? 'curriculum' : 'curriculum'} e ${applications} ${applications === 1 ? 'candidatura' : 'candidature'} in corso.`}
+        {items.length === 0 ? m.empty : m.summary(items.length, applications)}
       </motion.p>
 
       <motion.div initial="h" animate="s" variants={{ s: { transition: { staggerChildren: 0.06, delayChildren: 0.15 } } }} className="mt-10 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Action href="/crea-cv" icon={<PenLine size={19} />} tone="bg-cobalt text-white" title="Nuovo CV" sub="Da zero o da un modello" dark />
-        <Action href="/crea-cv" icon={<FileUp size={19} />} tone="bg-teal-soft text-teal-deep" title="Importa un CV" sub="PDF, Word o LinkedIn" />
-        <Action href="/area-personale/adatta" icon={<Target size={19} />} tone="bg-coral-soft text-coral-deep" title="Adatta a un annuncio" sub="Parole chiave e corrispondenza" />
-        <Action href="/area-personale/lettere" icon={<Mail size={19} />} tone="bg-violet-soft text-violet-deep" title="Lettera di presentazione" sub="Partendo dal tuo CV" />
+        <Action href={to('create')} icon={<PenLine size={19} />} tone="bg-cobalt text-white" title={m.actions.newCv[0]} sub={m.actions.newCv[1]} dark />
+        <Action href={`${to('create')}?da=file`} icon={<FileUp size={19} />} tone="bg-teal-soft text-teal-deep" title={m.actions.import[0]} sub={m.actions.import[1]} />
+        <Action href={to('tailor')} icon={<Target size={19} />} tone="bg-coral-soft text-coral-deep" title={m.actions.tailor[0]} sub={m.actions.tailor[1]} />
+        <Action href={to('letters')} icon={<Mail size={19} />} tone="bg-violet-soft text-violet-deep" title={m.actions.letter[0]} sub={m.actions.letter[1]} />
       </motion.div>
+
+      <ProfileCard m={m} profile={profile} />
 
       {latest && latestScore < 80 && (
         <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4, ease: EASE, duration: 0.6 }} className="mt-6 flex flex-wrap items-center gap-5 rounded-3xl bg-white p-5 shadow-card">
           <Ring value={latestScore} />
           <div className="min-w-0 flex-1">
-            <p className="text-[15px] font-bold">“{latest.title}” è completo al {latestScore}%</p>
-            <p className="mt-0.5 font-body text-[14px] text-mute">Apri il pannello Controllo nell’editor per vedere cosa manca.</p>
+            <p className="text-[15px] font-bold">{m.nudge(latest.title, latestScore)}</p>
+            <p className="mt-0.5 font-body text-[14px] text-mute">{m.nudgeText}</p>
           </div>
-          <Link href={`/editor/${latest.id}`} className="inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-2.5 text-[13.5px] font-bold text-white hover:bg-ink-2">Completa <ArrowRight size={15} /></Link>
+          <Link href={to('editor', latest.id)} className="inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-2.5 text-[13.5px] font-bold text-white hover:bg-ink-2">{m.complete} <ArrowRight size={15} /></Link>
         </motion.div>
       )}
 
-      <h2 className="mt-14 text-xl font-bold tracking-[-0.02em]">Curriculum</h2>
-      {items.length === 0 ? <Empty /> : (
+      <h2 className="mt-14 text-xl font-bold tracking-[-0.02em]">{m.cvs}</h2>
+      {items.length === 0 ? <Empty m={m} /> : (
         <ul className="mt-5 grid grid-cols-2 gap-x-5 gap-y-9 md:grid-cols-3 xl:grid-cols-4">
           <AnimatePresence initial={false}>
-            {items.map((it, i) => <DocCard key={it.id} it={it} i={i} />)}
+            {items.map((it, i) => <DocCard key={it.id} m={m} it={it} i={i} />)}
           </AnimatePresence>
         </ul>
       )}
@@ -84,6 +176,25 @@ function Action({ href, icon, tone, title, sub, dark }: { href: string; icon: Re
   );
 }
 
+function ProfileCard({ m, profile }: { m: M; profile: ProfileData }) {
+  const to = useHref();
+  const has = profileHasContent(profile);
+  const pct = Math.round(profileCompleteness(profile).ratio * 100);
+  if (has && pct >= 100) return null;
+  return (
+    <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35, ease: EASE, duration: 0.6 }} className={cn('mt-6 flex flex-wrap items-center gap-5 rounded-3xl p-5', has ? 'bg-white shadow-card' : 'bg-violet text-white shadow-[0_24px_50px_-24px_rgb(108_76_255/0.8)]')}>
+      {has ? <Ring value={pct} /> : <span className="grid size-14 flex-none place-items-center rounded-2xl bg-white/15"><UserRound size={24} /></span>}
+      <div className="min-w-0 flex-1">
+        <p className="text-[15px] font-bold">{has ? m.profile.title(pct) : m.profile.startTitle}</p>
+        <p className={cn('mt-0.5 max-w-xl font-body text-[14px]', has ? 'text-mute' : 'text-white/75')}>{has ? m.profile.text : m.profile.startText}</p>
+      </div>
+      <Link href={to('profile')} className={cn('inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-[13.5px] font-bold', has ? 'bg-ink text-white hover:bg-ink-2' : 'bg-white text-ink hover:bg-saffron')}>
+        {has ? m.profile.open : m.profile.start} <ArrowRight size={15} />
+      </Link>
+    </motion.div>
+  );
+}
+
 function Ring({ value }: { value: number }) {
   const tone = value >= 80 ? 'var(--color-teal)' : value >= 55 ? 'var(--color-saffron)' : 'var(--color-coral)';
   return (
@@ -94,8 +205,10 @@ function Ring({ value }: { value: number }) {
   );
 }
 
-function DocCard({ it, i }: { it: DocItem; i: number }) {
+function DocCard({ m, it, i }: { m: M; it: DocItem; i: number }) {
   const router = useRouter();
+  const to = useHref();
+  const locale = useLocale();
   const [menu, setMenu] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -104,23 +217,23 @@ function DocCard({ it, i }: { it: DocItem; i: number }) {
   const [gone, setGone] = useState(false);
 
   const act = (fn: () => Promise<unknown>) => start(async () => { try { await fn(); router.refresh(); } catch { /* list refresh shows the truth */ } });
-  const duplicate = () => { setMenu(false); act(() => api(`/api/resumes/${it.id}/duplicate`, { method: 'POST', json: {} })); };
+  const duplicate = () => { setMenu(false); act(() => api(`/api/resumes/${it.id}/duplicate`, { method: 'POST', json: { suffix: m.copySuffix } })); };
   const remove = () => { setGone(true); act(() => api(`/api/resumes/${it.id}`, { method: 'DELETE' })); };
   const rename = () => { setRenaming(false); if (title.trim() && title !== it.title) act(() => api(`/api/resumes/${it.id}`, { method: 'PATCH', json: { title: title.trim() } })); };
 
   if (gone) return null;
   return (
     <motion.li layout initial={{ opacity: 0, y: 30 }} animate={{ opacity: pending ? 0.6 : 1, y: 0, transition: { duration: 0.6, ease: EASE, delay: Math.min(i, 8) * 0.05 } }} exit={{ opacity: 0, scale: 0.9 }} className="relative">
-      <Link href={`/editor/${it.id}`} aria-label={`Modifica ${title}`} className="group block">
+      <Link href={to('editor', it.id)} aria-label={m.editTitle(title)} className="group block">
         <div className="relative rounded-2xl bg-white p-3 shadow-card transition-[box-shadow,transform] duration-500 ease-[var(--ease-out-expo)] group-hover:-translate-y-1.5 group-hover:shadow-lift">
           <div aria-hidden className="overflow-hidden rounded-[6px] ring-1 ring-black/5" style={{ aspectRatio: '794 / 1123' }}>
             <ScaledDocument data={it.data} design={it.design} firstPageOnly />
           </div>
           <span className="absolute inset-x-3 bottom-3 flex translate-y-2 items-center justify-center gap-1.5 rounded-xl bg-ink/90 py-2.5 text-[13px] font-bold text-white opacity-0 backdrop-blur transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100">
-            <PenLine size={14} /> Modifica
+            <PenLine size={14} /> {m.edit}
           </span>
           {it.kind === 'tailored' && it.matchScore != null && (
-            <span className="absolute left-5 top-5 rounded-full bg-coral px-2.5 py-1 text-[11.5px] font-bold text-white shadow-card">{it.matchScore}% con l’annuncio</span>
+            <span className="absolute left-5 top-5 rounded-full bg-coral px-2.5 py-1 text-[11.5px] font-bold text-white shadow-card">{m.match(it.matchScore)}</span>
           )}
         </div>
       </Link>
@@ -132,19 +245,19 @@ function DocCard({ it, i }: { it: DocItem; i: number }) {
             <p className="truncate text-[14.5px] font-bold">{title}</p>
           )}
           <p className="mt-0.5 flex items-center gap-1.5 text-[12.5px] text-mute">
-            {it.unlocked && <Unlock size={12} className="text-teal-deep" aria-label="Sbloccato" />}
-            Modificato {when(it.updatedAt)}
+            {it.unlocked && <Unlock size={12} className="text-teal-deep" aria-label={m.unlocked} />}
+            {m.edited(when(it.updatedAt, locale, m.justNow))}
           </p>
         </div>
         <div className="relative">
-          <button type="button" onClick={() => { setMenu((m) => !m); setConfirm(false); }} className="grid size-8 place-items-center rounded-full text-mute hover:bg-white hover:text-ink" aria-label="Altre azioni" aria-expanded={menu}><MoreHorizontal size={18} /></button>
+          <button type="button" onClick={() => { setMenu((m) => !m); setConfirm(false); }} className="grid size-8 place-items-center rounded-full text-mute hover:bg-white hover:text-ink" aria-label={m.more} aria-expanded={menu}><MoreHorizontal size={18} /></button>
           <AnimatePresence>
             {menu && (
               <motion.div initial={{ opacity: 0, scale: 0.95, y: -4 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95 }} className="absolute right-0 top-9 z-20 w-48 origin-top-right rounded-2xl bg-white p-1.5 shadow-lift ring-1 ring-black/5" onMouseLeave={() => setMenu(false)}>
-                <MenuBtn icon={<PenLine size={15} />} onClick={() => { setMenu(false); setRenaming(true); }}>Rinomina</MenuBtn>
-                <MenuBtn icon={<Copy size={15} />} onClick={duplicate}>Duplica</MenuBtn>
-                <MenuBtn icon={<Target size={15} />} onClick={() => router.push(`/area-personale/adatta?cv=${it.id}`)}>Adatta a un annuncio</MenuBtn>
-                <MenuBtn icon={<Trash2 size={15} />} danger onClick={() => (confirm ? remove() : setConfirm(true))}>{confirm ? 'Conferma eliminazione' : 'Elimina'}</MenuBtn>
+                <MenuBtn icon={<PenLine size={15} />} onClick={() => { setMenu(false); setRenaming(true); }}>{m.rename}</MenuBtn>
+                <MenuBtn icon={<Copy size={15} />} onClick={duplicate}>{m.duplicate}</MenuBtn>
+                <MenuBtn icon={<Target size={15} />} onClick={() => router.push(`${to('tailor')}?cv=${it.id}`)}>{m.tailor}</MenuBtn>
+                <MenuBtn icon={<Trash2 size={15} />} danger onClick={() => (confirm ? remove() : setConfirm(true))}>{confirm ? m.confirm : m.remove}</MenuBtn>
               </motion.div>
             )}
           </AnimatePresence>
@@ -162,13 +275,14 @@ function MenuBtn({ icon, children, onClick, danger }: { icon: React.ReactNode; c
   );
 }
 
-function Empty() {
+function Empty({ m }: { m: M }) {
+  const to = useHref();
   return (
     <div className="relative mt-5 overflow-hidden rounded-3xl bg-ink p-8 text-white sm:p-12">
       <div className="relative z-10 max-w-md">
-        <p className="text-3xl font-bold leading-tight tracking-[-0.03em]">Il tuo primo CV, in pochi minuti.</p>
-        <p className="mt-3 font-body text-[15px] leading-relaxed text-white/65">Importa quello che hai già o parti da zero. Il primo download è incluso.</p>
-        <Link href="/crea-cv" className="mt-7 inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-[14px] font-bold text-ink hover:bg-saffron">Crea il CV <ArrowRight size={16} /></Link>
+        <p className="text-3xl font-bold leading-tight tracking-[-0.03em]">{m.emptyTitle}</p>
+        <p className="mt-3 font-body text-[15px] leading-relaxed text-white/65">{m.emptyText}</p>
+        <Link href={to('create')} className="mt-7 inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-[14px] font-bold text-ink hover:bg-saffron">{m.emptyCta} <ArrowRight size={16} /></Link>
       </div>
       <div className="pointer-events-none absolute -bottom-24 right-0 hidden w-[46%] sm:block">
         {(['aurora', 'milano', 'fascia'] as const).map((id, k) => (

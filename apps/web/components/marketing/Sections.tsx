@@ -11,13 +11,16 @@ import { Magnetic } from '@/components/motion/Magnetic';
 import { TemplateThumb } from '@/components/cv/TemplateThumb';
 import { TEMPLATES } from '@/templates/registry';
 import { cn } from '@/lib/cn';
+import { useHref, useLocale, useT } from '@/lib/i18n/client';
+import { sampleFor } from '@/templates/sample';
+import { createHref } from './filters';
+import { planMessages, sectionsMessages } from './messages';
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
 /* ── Facts strip: true statements only, no invented user counts ─────────── */
-const FACTS = ['12 modelli', '8 colori', '6 lingue', 'PDF e Word', 'Europass', 'Formato PA', 'Nessun abbonamento', 'Dati in Europa'];
-
 export function FactsMarquee() {
+  const FACTS = useT(sectionsMessages).facts;
   const ref = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] });
   const x = useTransform(scrollYProgress, [0, 1], ['0%', '-30%']);
@@ -45,25 +48,29 @@ export function TemplateShowcase() {
   const b = useTransform(scrollYProgress, [0, 1], reduce ? ['-20%', '-20%'] : ['-30%', '2%']);
   const row1 = TEMPLATES.slice(0, 6);
   const row2 = TEMPLATES.slice(6);
+  const m = useT(sectionsMessages);
+  const to = useHref();
+  const locale = useLocale();
+  const sample = sampleFor(locale);
   return (
     <section ref={ref} className="overflow-hidden py-28 md:py-40">
       <div className="mx-auto mb-16 flex max-w-7xl flex-wrap items-end justify-between gap-6 px-6">
         <h2 className="max-w-3xl text-[clamp(2.4rem,5.6vw,4.8rem)] font-bold leading-[1] tracking-[-0.04em]">
-          <RevealText text="Dodici modelli, nessuno uguale all'altro." />
+          <RevealText text={m.showcaseTitle} />
         </h2>
-        <Reveal delay={0.2}><ButtonLink href="/modelli-cv" variant="outline" size="lg" icon={<ArrowRight size={18} />}>Tutti i modelli</ButtonLink></Reveal>
+        <Reveal delay={0.2}><ButtonLink href={to('templates')} variant="outline" size="lg" icon={<ArrowRight size={18} />}>{m.allTemplates}</ButtonLink></Reveal>
       </div>
       <div className="space-y-8">
         {[{ row: row1, x: a }, { row: row2, x: b }].map(({ row, x }, r) => (
           <motion.div key={r} style={{ x }} className="flex w-max gap-8 px-6">
             {row.map((t) => (
-              <Link key={t.id} href={`/crea-cv?modello=${t.id}`} className="group relative w-[260px] flex-none md:w-[300px]">
+              <Link key={t.id} href={createHref(locale, t.id)} className="group relative w-[260px] flex-none md:w-[300px]">
                 <motion.div whileHover={{ y: -12, rotate: r ? 1.5 : -1.5 }} transition={{ type: 'spring', stiffness: 300, damping: 22 }}>
-                  <TemplateThumb id={t.id} className="shadow-paper transition-shadow duration-500 group-hover:shadow-lift" />
+                  <TemplateThumb id={t.id} data={sample} className="shadow-paper transition-shadow duration-500 group-hover:shadow-lift" />
                 </motion.div>
                 <div className="mt-4 flex items-center justify-between">
                   <span className="text-lg font-bold">{t.name}</span>
-                  <span className="flex items-center gap-1 text-[13px] font-bold text-cobalt opacity-0 transition-opacity group-hover:opacity-100">Usa <ArrowUpRight size={15} /></span>
+                  <span className="flex items-center gap-1 text-[13px] font-bold text-cobalt opacity-0 transition-opacity group-hover:opacity-100">{m.use} <ArrowUpRight size={15} /></span>
                 </div>
               </Link>
             ))}
@@ -75,13 +82,14 @@ export function TemplateShowcase() {
 }
 
 /* ── Features: colourful bento ─────────────────────────────────────────── */
+/* Look of each card; the copy is in sectionsMessages.features, same order. */
 const FEATURES = [
-  { icon: FileUp, title: 'Importa il tuo CV', body: 'PDF, Word o profilo LinkedIn: in pochi secondi ritrovi tutto nei campi giusti.', color: 'cobalt', span: 'md:col-span-2' },
-  { icon: ScanSearch, title: 'Controllo di leggibilità', body: 'Ti segnaliamo date mancanti, frasi vaghe e risultati senza numeri.', color: 'coral', span: '' },
-  { icon: Globe2, title: 'Sei lingue', body: 'Italiano, inglese, francese, tedesco, spagnolo e portoghese, con le convenzioni di ogni paese.', color: 'teal', span: '' },
-  { icon: Landmark, title: 'Europass e concorsi', body: 'Il formato europeo e la versione per la pubblica amministrazione, con la dichiarazione ai sensi del D.P.R. 445/2000.', color: 'violet', span: 'md:col-span-2' },
-  { icon: Mail, title: 'Lettera di presentazione', body: 'Una bozza scritta a partire dal tuo CV e dall’annuncio, da rifinire con parole tue.', color: 'saffron', span: '' },
-  { icon: ListChecks, title: 'Le tue candidature', body: 'Una bacheca per sapere dove hai inviato quale CV e a che punto sei.', color: 'ink', span: 'md:col-span-2' },
+  { icon: FileUp, color: 'cobalt', span: 'md:col-span-2' },
+  { icon: ScanSearch, color: 'coral', span: '' },
+  { icon: Globe2, color: 'teal', span: '' },
+  { icon: Landmark, color: 'violet', span: 'md:col-span-2' },
+  { icon: Mail, color: 'saffron', span: '' },
+  { icon: ListChecks, color: 'ink', span: 'md:col-span-2' },
 ] as const;
 
 // Literal class names so Tailwind can see them.
@@ -95,13 +103,15 @@ const TONE: Record<(typeof FEATURES)[number]['color'], { card: string; icon: str
 };
 
 export function Features() {
+  const m = useT(sectionsMessages);
+  const features = FEATURES.map((f, i) => ({ ...f, ...m.features[i] }));
   return (
     <section className="mx-auto max-w-7xl px-6 py-28 md:py-36">
       <h2 className="max-w-3xl text-[clamp(2.4rem,5.6vw,4.8rem)] font-bold leading-[1] tracking-[-0.04em]">
-        <RevealText text="Tutto quello che serve per candidarti." />
+        <RevealText text={m.featuresTitle} />
       </h2>
       <Reveal className="mt-16 grid gap-5 md:grid-cols-3" stagger={0.07} amount={0.15}>
-        {FEATURES.map((f) => (
+        {features.map((f) => (
           <RevealItem key={f.title} className={f.span}>
             <motion.article
               whileHover="hover"
@@ -133,26 +143,37 @@ export function Features() {
 
 /* ── Pricing teaser ────────────────────────────────────────────────────── */
 export function PricingTeaser() {
+  const m = useT(sectionsMessages);
   return (
     <section className="bg-cloud py-28 md:py-36">
       <div className="mx-auto max-w-7xl px-6">
         <div className="grid items-end gap-10 md:grid-cols-[1.2fr_1fr]">
           <h2 className="text-[clamp(2.4rem,5.6vw,4.8rem)] font-bold leading-[1] tracking-[-0.04em]">
-            <RevealText text="Paghi solo quando scarichi." />
+            <RevealText text={m.pricingTitle} />
           </h2>
-          <Reveal><p className="font-body text-lg leading-relaxed text-mute">Creare, modificare e provare tutti i modelli è gratis. Il primo download è incluso. Nessun abbonamento da disdire.</p></Reveal>
+          <Reveal><p className="font-body text-lg leading-relaxed text-mute">{m.pricingLead}</p></Reveal>
         </div>
-        <Reveal className="mt-16 grid gap-5 md:grid-cols-3" stagger={0.1}>
-          <RevealItem><Plan name="Primo CV" price="0" note="incluso con la registrazione" items={['1 download PDF e Word', 'Tutti i modelli e colori', 'Controllo di leggibilità']} /></RevealItem>
-          <RevealItem><Plan name="Un CV" price="1,99" note="pagamento unico" items={['Download illimitati di quel CV', 'Modifiche successive incluse', 'PDF e Word']} highlight /></RevealItem>
-          <RevealItem><Plan name="Tre CV" price="4,99" note="pagamento unico" items={['Tre CV diversi', 'Ideale per adattarli agli annunci', 'Nessuna scadenza']} /></RevealItem>
-        </Reveal>
+        <Plans className="mt-16 grid gap-5 md:grid-cols-3" stagger={0.1} />
       </div>
     </section>
   );
 }
 
+/** The three plans in a revealing grid (home teaser and pricing page). */
+export function Plans({ className, stagger, delay }: { className: string; stagger: number; delay?: number }) {
+  const p = useT(planMessages);
+  return (
+    <Reveal className={className} stagger={stagger} delay={delay}>
+      <RevealItem><Plan {...p.free} /></RevealItem>
+      <RevealItem><Plan {...p.one} highlight /></RevealItem>
+      <RevealItem><Plan {...p.three} /></RevealItem>
+    </Reveal>
+  );
+}
+
 export function Plan({ name, price, note, items, highlight }: { name: string; price: string; note: string; items: string[]; highlight?: boolean }) {
+  // Euro sign after the amount in Italian (1,99 €), before it in English (€1.99).
+  const before = useLocale() === 'en';
   return (
     <motion.div
       whileHover={{ y: -8 }}
@@ -161,8 +182,9 @@ export function Plan({ name, price, note, items, highlight }: { name: string; pr
     >
       <p className={cn('text-lg font-bold', highlight ? 'text-white/80' : 'text-ink-2')}>{name}</p>
       <p className="mt-6 flex items-baseline gap-1">
+        {before && <span className="text-2xl font-bold">&euro;</span>}
         <span className="text-7xl font-black tracking-[-0.05em]">{price}</span>
-        <span className="text-2xl font-bold">&euro;</span>
+        {!before && <span className="text-2xl font-bold">&euro;</span>}
       </p>
       <p className={cn('mt-1 text-[14px]', highlight ? 'text-white/70' : 'text-mute')}>{note}</p>
       <p className={cn('mt-8 font-body text-[15px] leading-relaxed', highlight ? 'text-white/85' : 'text-ink-2')}>{items.join('. ')}.</p>
@@ -171,16 +193,10 @@ export function Plan({ name, price, note, items, highlight }: { name: string; pr
 }
 
 /* ── FAQ ───────────────────────────────────────────────────────────────── */
-const FAQ = [
-  ['Il PDF è uguale a quello che vedo nell’editor?', 'Sì. Il PDF viene generato dalla stessa pagina che vedi in anteprima, con gli stessi caratteri e le stesse interruzioni di pagina.'],
-  ['I software di selezione leggono il mio CV?', 'Il testo del PDF è selezionabile e nell’ordine giusto. Se candidi a grandi aziende, i modelli Classico, Essenziale e Compatto sono i più sicuri.'],
-  ['Devo pagare un abbonamento?', 'No. Paghi una volta per ogni CV che scarichi. Puoi modificarlo e riscaricarlo quante volte vuoi.'],
-  ['Posso importare il CV che ho già?', 'Sì, da PDF, Word o dal profilo LinkedIn esportato in PDF. Controlla sempre i campi dopo l’importazione.'],
-  ['Va bene per i concorsi pubblici?', 'Il modello Europass PA include data di nascita, nazionalità e la dichiarazione sostitutiva ai sensi del D.P.R. 445/2000.'],
-  ['Dove sono salvati i miei dati?', 'Su server nell’Unione Europea. Puoi scaricare o cancellare tutto in qualsiasi momento dall’area personale.'],
-] as const;
-
-export function Faq({ items = FAQ, title = 'Domande frequenti' }: { items?: readonly (readonly [string, string])[]; title?: string } = {}) {
+export function Faq({ items: given, title: givenTitle }: { items?: readonly (readonly [string, string])[]; title?: string } = {}) {
+  const m = useT(sectionsMessages);
+  const items = given ?? m.faq;
+  const title = givenTitle ?? m.faqTitle;
   const [open, setOpen] = useState<number | null>(0);
   return (
     <section className="mx-auto grid max-w-7xl gap-12 px-6 py-28 md:grid-cols-[0.8fr_1.2fr] md:py-36">
@@ -216,6 +232,8 @@ export function FinalCta() {
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'center center'] });
   const radius = useTransform(scrollYProgress, [0, 1], ['120px', '32px']);
   const scale = useTransform(scrollYProgress, [0, 1], [0.88, 1]);
+  const m = useT(sectionsMessages);
+  const to = useHref();
   return (
     <section className="px-3 pb-3 sm:px-5 sm:pb-5">
       <motion.div ref={ref} style={{ borderRadius: radius, scale }} className="relative mx-auto overflow-hidden bg-cobalt px-6 py-28 text-center text-white md:py-40">
@@ -224,13 +242,13 @@ export function FinalCta() {
         <div aria-hidden className="absolute right-[30%] top-10 size-16 rounded-full bg-teal" />
         <div className="relative">
           <h2 className="mx-auto max-w-4xl text-[clamp(2.6rem,7vw,6rem)] font-bold leading-[0.98] tracking-[-0.045em]">
-            <RevealText text="Il prossimo colloquio inizia da qui." />
+            <RevealText text={m.ctaTitle} />
           </h2>
           <p className="mx-auto mt-6 max-w-lg font-body text-lg text-white/80">
-            <Counter to={12} format={(n) => String(Math.round(n))} /> modelli, un editor che non ti fa perdere tempo, un PDF pronto da inviare.
+            <Counter to={12} format={(n) => String(Math.round(n))} />{m.ctaAfter}
           </p>
           <div className="mt-10 flex justify-center">
-            <Magnetic><ButtonLink href="/crea-cv" size="lg" variant="ink" icon={<ArrowRight size={18} />}>Crea il tuo CV</ButtonLink></Magnetic>
+            <Magnetic><ButtonLink href={to('create')} size="lg" variant="ink" icon={<ArrowRight size={18} />}>{m.create}</ButtonLink></Magnetic>
           </div>
         </div>
       </motion.div>

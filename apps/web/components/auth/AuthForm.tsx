@@ -7,40 +7,53 @@ import { Eye, EyeOff, Loader2, MailCheck } from 'lucide-react';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
+import { useHref, useLocale, useT } from '@/lib/i18n/client';
+import { href } from '@/lib/i18n/routes';
+import { authMessages } from './messages';
 
 type Mode = 'login' | 'signup' | 'reset';
+type ErrorKey = keyof (typeof authMessages)['it']['errors'];
 
-const ERRORS: [RegExp, string][] = [
-  [/invalid login credentials/i, 'Email o password non corretti.'],
-  [/email not confirmed/i, 'Devi prima confermare l’indirizzo email: controlla la posta.'],
-  [/already registered|already exists/i, 'Esiste già un account con questa email. Prova ad accedere.'],
-  [/password should be|weak password/i, 'La password deve avere almeno 8 caratteri.'],
-  [/rate limit|too many/i, 'Troppi tentativi. Riprova tra qualche minuto.'],
-  [/provider is not enabled/i, 'L’accesso con Google non è disponibile al momento. Usa email e password.'],
-  [/invalid email|unable to validate email/i, 'Controlla l’indirizzo email.'],
+/* Supabase answers in English; each known message maps to a localized one. */
+const ERRORS: [RegExp, ErrorKey][] = [
+  [/invalid login credentials/i, 'invalidCredentials'],
+  [/email not confirmed/i, 'notConfirmed'],
+  [/already registered|already exists/i, 'exists'],
+  [/password should be|weak password/i, 'weakPassword'],
+  [/rate limit|too many/i, 'rateLimit'],
+  [/provider is not enabled/i, 'googleDisabled'],
+  [/invalid email|unable to validate email/i, 'invalidEmail'],
 ];
-const toItalian = (m: string) => ERRORS.find(([r]) => r.test(m))?.[1] ?? 'Qualcosa è andato storto. Riprova.';
+const errorKey = (m: string): ErrorKey => ERRORS.find(([r]) => r.test(m))?.[1] ?? 'generic';
 
-const LINK_ERRORS: Record<string, string> = {
-  link: 'Il link non è valido o è scaduto. Richiedine uno nuovo.',
-};
+/** Error codes the auth callback puts in ?errore= (Italian) or ?error= (English). */
+const LINK_ERRORS: Record<string, ErrorKey> = { link: 'link' };
 
 export function AuthForm({ mode: initialMode, next, error }: { mode: Mode; next: string; error?: string }) {
+  const t = useT(authMessages);
+  const to = useHref();
+  const locale = useLocale();
+  const dashboard = href('dashboard', locale);
+  const create = href('create', locale);
+  const localize = (m: string) => t.errors[errorKey(m)];
   const [mode, setMode] = useState<Mode>(initialMode);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState<'form' | 'google' | null>(null);
-  const [msg, setMsg] = useState<string | null>(error ? LINK_ERRORS[error] ?? null : null);
+  const [msg, setMsg] = useState<string | null>(error && Object.hasOwn(LINK_ERRORS, error) ? t.errors[LINK_ERRORS[error]] : null);
   const [sent, setSent] = useState<string | null>(null);
 
+  // The locale travels with /api/me so a sign-up without email confirmation gets a profile in the right language.
+  const me = locale === 'en' ? '/api/me?lang=en' : '/api/me';
+  // `next` is a path of the current site, which is how the callback knows the locale to return to.
   const callback = (n = next) => `${window.location.origin}/auth/callback?next=${encodeURIComponent(n)}`;
 
   async function google() {
     setBusy('google'); setMsg(null);
     const { error } = await supabaseBrowser().auth.signInWithOAuth({ provider: 'google', options: { redirectTo: callback() } });
-    if (error) { setMsg(toItalian(error.message)); setBusy(null); }
+    if (error) { setMsg(localize(error.message)); setBusy(null); }
   }
 
   async function submit(e: React.FormEvent) {
@@ -49,29 +62,29 @@ export function AuthForm({ mode: initialMode, next, error }: { mode: Mode; next:
     const sb = supabaseBrowser();
     try {
       if (mode === 'reset') {
-        const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: callback('/reimposta-password') });
+        const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: callback(href('resetPassword', locale)) });
         if (error) throw error;
-        setSent('Se esiste un account con questa email, riceverai un link per scegliere una nuova password.');
+        setSent(t.resetSent);
         return;
       }
       if (mode === 'signup') {
         const [firstName = '', ...rest] = name.trim().split(/\s+/);
         const { data, error } = await sb.auth.signUp({
           email, password,
-          options: { emailRedirectTo: callback(next === '/area-personale' ? '/crea-cv' : next), data: { full_name: name.trim(), first_name: firstName, last_name: rest.join(' ') } },
+          options: { emailRedirectTo: callback(next === dashboard ? create : next), data: { full_name: name.trim(), first_name: firstName, last_name: rest.join(' ') } },
         });
         if (error) throw error;
-        if (!data.session) { setSent(`Ti abbiamo inviato un link di conferma a ${email}. Aprilo per attivare l’account.`); return; }
-        await fetch('/api/me', { cache: 'no-store' });
-        window.location.assign(next === '/area-personale' ? '/crea-cv' : next);
+        if (!data.session) { setSent(t.confirmSent(email)); return; }
+        await fetch(me, { cache: 'no-store' });
+        window.location.assign(next === dashboard ? create : next);
         return;
       }
       const { error } = await sb.auth.signInWithPassword({ email, password });
       if (error) throw error;
-      await fetch('/api/me', { cache: 'no-store' });
+      await fetch(me, { cache: 'no-store' });
       window.location.assign(next);
     } catch (err) {
-      setMsg(toItalian(err instanceof Error ? err.message : String(err)));
+      setMsg(localize(err instanceof Error ? err.message : String(err)));
     } finally {
       setBusy(null);
     }
@@ -81,9 +94,9 @@ export function AuthForm({ mode: initialMode, next, error }: { mode: Mode; next:
     return (
       <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} className="rounded-3xl bg-teal-soft p-8">
         <span className="grid size-12 place-items-center rounded-2xl bg-teal text-white"><MailCheck size={22} /></span>
-        <p className="mt-5 text-xl font-bold tracking-tight">Controlla la posta</p>
+        <p className="mt-5 text-xl font-bold tracking-tight">{t.checkMail}</p>
         <p className="mt-2 font-body text-[15px] leading-relaxed text-ink-2">{sent}</p>
-        <button className="mt-6 text-[14px] font-bold text-teal-deep underline-offset-4 hover:underline" onClick={() => { setSent(null); setMode('login'); }}>Torna all’accesso</button>
+        <button className="mt-6 text-[14px] font-bold text-teal-deep underline-offset-4 hover:underline" onClick={() => { setSent(null); setMode('login'); }}>{t.backToLogin}</button>
       </motion.div>
     );
   }
@@ -99,10 +112,10 @@ export function AuthForm({ mode: initialMode, next, error }: { mode: Mode; next:
             className="flex h-13 w-full items-center justify-center gap-3 rounded-full border border-line bg-white py-3.5 text-[15px] font-bold transition-[border-color,box-shadow,transform] hover:border-ink/25 hover:shadow-card active:scale-[0.98] disabled:opacity-60"
           >
             {busy === 'google' ? <Loader2 size={18} className="animate-spin" /> : <GoogleMark />}
-            Continua con Google
+            {t.google}
           </button>
           <div className="my-7 flex items-center gap-4 text-[13px] text-mute">
-            <span className="h-px flex-1 bg-line" />oppure con email<span className="h-px flex-1 bg-line" />
+            <span className="h-px flex-1 bg-line" />{t.orEmail}<span className="h-px flex-1 bg-line" />
           </div>
         </>
       )}
@@ -111,25 +124,25 @@ export function AuthForm({ mode: initialMode, next, error }: { mode: Mode; next:
         <AnimatePresence initial={false}>
           {mode === 'signup' && (
             <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-              <Field label="Nome e cognome" value={name} onChange={setName} autoComplete="name" required />
+              <Field label={t.name} value={name} onChange={setName} autoComplete="name" required />
             </motion.div>
           )}
         </AnimatePresence>
-        <Field label="Email" type="email" value={email} onChange={setEmail} autoComplete="email" required />
+        <Field label={t.email} type="email" value={email} onChange={setEmail} autoComplete="email" required />
         {mode !== 'reset' && (
           <div className="relative">
             <Field
-              label="Password" type={show ? 'text' : 'password'} value={password} onChange={setPassword} required minLength={8}
+              label={t.password} type={show ? 'text' : 'password'} value={password} onChange={setPassword} required minLength={8}
               autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
             />
-            <button type="button" onClick={() => setShow((s) => !s)} className="absolute right-3 top-[34px] grid size-9 place-items-center rounded-full text-mute hover:bg-cloud hover:text-ink" aria-label={show ? 'Nascondi password' : 'Mostra password'}>
+            <button type="button" onClick={() => setShow((s) => !s)} className="absolute right-3 top-[34px] grid size-9 place-items-center rounded-full text-mute hover:bg-cloud hover:text-ink" aria-label={show ? t.hidePassword : t.showPassword}>
               {show ? <EyeOff size={17} /> : <Eye size={17} />}
             </button>
           </div>
         )}
 
         {mode === 'login' && (
-          <button type="button" onClick={() => { setMode('reset'); setMsg(null); }} className="text-[14px] font-medium text-cobalt hover:underline">Password dimenticata?</button>
+          <button type="button" onClick={() => { setMode('reset'); setMsg(null); }} className="text-[14px] font-medium text-cobalt hover:underline">{t.forgot}</button>
         )}
 
         <AnimatePresence>
@@ -141,25 +154,25 @@ export function AuthForm({ mode: initialMode, next, error }: { mode: Mode; next:
         </AnimatePresence>
 
         <Button type="submit" size="lg" className="w-full" disabled={busy !== null}>
-          {busy === 'form' ? <Loader2 size={18} className="animate-spin" /> : mode === 'login' ? 'Accedi' : mode === 'signup' ? 'Crea l’account' : 'Invia il link'}
+          {busy === 'form' ? <Loader2 size={18} className="animate-spin" /> : mode === 'login' ? t.submitLogin : mode === 'signup' ? t.submitSignup : t.submitReset}
         </Button>
       </form>
 
       <p className="mt-8 text-center text-[14px] text-mute">
-        {mode === 'login' && <>Non hai un account? <Link href={`/registrati${q(next)}`} className="font-bold text-ink hover:text-cobalt">Registrati gratis</Link></>}
-        {mode === 'signup' && <>Hai già un account? <Link href={`/accedi${q(next)}`} className="font-bold text-ink hover:text-cobalt">Accedi</Link></>}
-        {mode === 'reset' && <button onClick={() => setMode('login')} className="font-bold text-ink hover:text-cobalt">Torna all’accesso</button>}
+        {mode === 'login' && <>{t.noAccount} <Link href={`${to('signup')}${q(next, dashboard)}`} className="font-bold text-ink hover:text-cobalt">{t.signupFree}</Link></>}
+        {mode === 'signup' && <>{t.haveAccount} <Link href={`${to('login')}${q(next, dashboard)}`} className="font-bold text-ink hover:text-cobalt">{t.login}</Link></>}
+        {mode === 'reset' && <button onClick={() => setMode('login')} className="font-bold text-ink hover:text-cobalt">{t.backToLogin}</button>}
       </p>
       {mode === 'signup' && (
         <p className="mt-6 text-center text-[12px] leading-relaxed text-mute">
-          Creando l’account accetti i <Link href="/termini" className="underline">Termini</Link> e confermi di aver letto l’<Link href="/privacy" className="underline">informativa sulla privacy</Link>.
+          {t.consentBefore}<Link href={to('terms')} className="underline">{t.consentTerms}</Link>{t.consentMiddle}<Link href={to('privacy')} className="underline">{t.consentPrivacy}</Link>{t.consentAfter}
         </p>
       )}
     </div>
   );
 }
 
-const q = (next: string) => (next && next !== '/area-personale' ? `?next=${encodeURIComponent(next)}` : '');
+const q = (next: string, dashboard: string) => (next && next !== dashboard ? `?next=${encodeURIComponent(next)}` : '');
 
 function Field({
   label, value, onChange, className, ...rest

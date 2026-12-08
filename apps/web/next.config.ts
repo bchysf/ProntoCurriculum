@@ -14,6 +14,8 @@ const nextConfig: NextConfig = {
   // PDF route can load it from node_modules at runtime.
   serverExternalPackages: ['@sparticuz/chromium', 'puppeteer-core'],
   images: { formats: ['image/avif', 'image/webp'] },
+  // Two root layouts (app/(it) and app/en) leave no single layout for a 404.
+  experimental: { globalNotFound: true },
 };
 
 export default nextConfig;
