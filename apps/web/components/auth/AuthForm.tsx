@@ -27,7 +27,7 @@ const ERRORS: [RegExp, ErrorKey][] = [
 const errorKey = (m: string): ErrorKey => ERRORS.find(([r]) => r.test(m))?.[1] ?? 'generic';
 
 /** Error codes the auth callback puts in ?errore= (Italian) or ?error= (English). */
-const LINK_ERRORS: Record<string, ErrorKey> = { link: 'link' };
+const LINK_ERRORS: Record<string, ErrorKey> = { link: 'link', google: 'google' };
 
 export function AuthForm({ mode: initialMode, next, error }: { mode: Mode; next: string; error?: string }) {
   const t = useT(authMessages);

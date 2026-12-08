@@ -33,6 +33,18 @@ export async function proxy(request: NextRequest) {
   const signedIn = Boolean(data?.claims?.sub);
   const locale = localeOfPath(path);
 
+  /* When Supabase cannot finish an OAuth round trip (expired or lost state) it
+     sends the visitor to the Site URL with ?error_code=…; show the reason on
+     the sign-in page instead of a bare home page. */
+  const qs = request.nextUrl.searchParams;
+  if (qs.has('error_code') && qs.has('error_description')) {
+    const url = request.nextUrl.clone();
+    url.pathname = href('login', locale);
+    url.search = '';
+    url.searchParams.set(locale === 'en' ? 'error' : 'errore', 'google');
+    return NextResponse.redirect(url);
+  }
+
   if (!signedIn && PRIVATE_PREFIXES.some((p) => path === p || path.startsWith(p + '/'))) {
     const url = request.nextUrl.clone();
     url.pathname = href('login', locale);
