@@ -35,9 +35,9 @@ function projectRef() {
   return u && URL.canParse(u) ? new URL(u).hostname.split('.')[0] : '';
 }
 
-/* Production carries a DATABASE_URL left over from the old app next to the
-   Supabase integration's POSTGRES_* variables. Every usable candidate is
-   collected; the one pointing at the app's own Supabase project wins. */
+/* Production gets only the Supabase integration's POSTGRES_* variables; a
+   local .env may also set DATABASE_URL. Every usable candidate is collected;
+   the one pointing at the app's own Supabase project wins. */
 export function dbTarget(): DbTarget {
   const e = process.env;
   // The integration's POSTGRES_* values are maintained by Supabase itself (the
