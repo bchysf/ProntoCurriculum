@@ -14,9 +14,13 @@ export const ExperienceSchema = z.object({
   company: z.string(),
   city: z.string().default(''),
   from: z.string().default(''),
-  to: z.string().default(''), // empty = current
+  to: z.string().default(''),
+  // Explicit "still here": an empty `to` alone no longer means "present".
+  current: z.boolean().default(false),
   // One bullet per line. Lines starting without "- " are kept as prose.
   description: z.string().default(''),
+  // Id of the profile item this was copied from ('' when written in the CV).
+  originId: z.string().default(''),
 });
 
 export const EducationSchema = z.object({
@@ -26,8 +30,10 @@ export const EducationSchema = z.object({
   city: z.string().default(''),
   from: z.string().default(''),
   to: z.string().default(''),
+  current: z.boolean().default(false),
   grade: z.string().default(''),
   description: z.string().default(''),
+  originId: z.string().default(''),
 });
 
 export const LanguageSchema = z.object({
@@ -55,6 +61,18 @@ export const CustomSectionSchema = z.object({
   items: z.array(z.object({ id, title: z.string(), subtitle: z.string().default(''), date: z.string().default(''), description: z.string().default('') })),
 });
 
+export const LEVELS = ['student', 'junior', 'mid', 'senior', 'manager'] as const;
+export type Level = (typeof LEVELS)[number];
+
+/* What the CV is for: drives conventions (photo, privacy clause, section
+   order, length) and the advice the checks and the AI give. */
+export const ResumeMetaSchema = z.object({
+  level: z.enum(LEVELS).default('mid'),
+  // ISO 3166 alpha-2, lower case ('it', 'gb', 'de'...). '' = not chosen.
+  country: z.string().max(2).default(''),
+});
+export type ResumeMeta = z.infer<typeof ResumeMetaSchema>;
+
 export const ResumeDataSchema = z.object({
   version: z.literal(1).default(1),
   lang: z.enum(CV_LANGS).default('IT'),
@@ -74,17 +92,42 @@ export const ResumeDataSchema = z.object({
   summary: z.string().default(''),
   experience: z.array(ExperienceSchema).default([]),
   education: z.array(EducationSchema).default([]),
+  // Derived: always the flattened, de-duplicated skillGroups (see
+  // normaliseResume). Edit skillGroups; this exists for readers that want a
+  // flat list (AI prompts, checks).
   skills: z.array(z.string()).default([]),
+  // The one source of truth for skills. A single group with an empty name
+  // renders as a plain list.
   skillGroups: z.array(SkillGroupSchema).default([]),
   languages: z.array(LanguageSchema).default([]),
   certifications: z.array(CertificationSchema).default([]),
   custom: z.array(CustomSectionSchema).default([]),
   // GDPR authorisation clause (Italian CVs). Off for non-EU applications.
   privacyClause: z.boolean().default(true),
+  meta: ResumeMetaSchema.default({ level: 'mid', country: '' }),
 });
 export type ResumeData = z.infer<typeof ResumeDataSchema>;
 export type Experience = z.infer<typeof ExperienceSchema>;
 export type Education = z.infer<typeof EducationSchema>;
+export type SkillGroup = z.infer<typeof SkillGroupSchema>;
+export type Language = z.infer<typeof LanguageSchema>;
+export type Certification = z.infer<typeof CertificationSchema>;
+export type CustomSection = z.infer<typeof CustomSectionSchema>;
+
+/* The master profile: everything about the person, from which every CV is
+   assembled. Same item shapes as a CV, so the editor forms work on both. */
+export const ProfileDataSchema = ResumeDataSchema.pick({
+  personal: true,
+  summary: true,
+  experience: true,
+  education: true,
+  skillGroups: true,
+  languages: true,
+  certifications: true,
+  custom: true,
+});
+export type ProfileData = z.infer<typeof ProfileDataSchema>;
+export const emptyProfile = (): ProfileData => ProfileDataSchema.parse({ personal: {} });
 
 export const SECTION_KEYS = ['summary', 'experience', 'education', 'skills', 'languages', 'certifications', 'custom'] as const;
 export type SectionKey = (typeof SECTION_KEYS)[number];

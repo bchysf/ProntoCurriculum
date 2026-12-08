@@ -1,7 +1,7 @@
 import {
   pgSchema, uuid, text, jsonb, timestamp, integer, boolean, index, uniqueIndex, varchar,
 } from 'drizzle-orm/pg-core';
-import type { ResumeData, Design } from '@/lib/resume/schema';
+import type { ResumeData, Design, ProfileData } from '@/lib/resume/schema';
 
 /* v4 lives in its own Postgres schema so it can share the Supabase project
    with the old app until cutover without touching its tables. Not exposed
@@ -20,6 +20,12 @@ export const profiles = app.table('profiles', {
   email: text('email').notNull(),
   firstName: text('first_name').default('').notNull(),
   lastName: text('last_name').default('').notNull(),
+  // The master profile every CV is assembled from (lib/profile/repo.ts).
+  master: jsonb('master').$type<Partial<ProfileData>>().default({}).notNull(),
+  // Site language of the account ('it' | 'en') and default target country.
+  locale: text('locale').default('it').notNull(),
+  targetCountry: text('target_country').default('it').notNull(),
+  // Superseded by `master`, kept until the next release can drop them.
   headline: text('headline').default('').notNull(),
   phone: text('phone').default('').notNull(),
   city: text('city').default('').notNull(),
@@ -33,20 +39,6 @@ export const profiles = app.table('profiles', {
   welcomedAt: timestamp('welcomed_at', { withTimezone: true }),
   ...timestamps,
 });
-
-// Master archive of experiences, reused across resumes.
-export const experiences = app.table('experiences', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  userId: uuid('user_id').notNull().references(() => profiles.id, { onDelete: 'cascade' }),
-  role: text('role').notNull(),
-  company: text('company').notNull(),
-  city: text('city').default('').notNull(),
-  from: text('from').default('').notNull(),
-  to: text('to').default('').notNull(),
-  description: text('description').default('').notNull(),
-  skills: jsonb('skills').$type<string[]>().default([]).notNull(),
-  ...timestamps,
-}, (t) => [index('experiences_user_idx').on(t.userId)]);
 
 export const resumes = app.table('resumes', {
   id: uuid('id').primaryKey().defaultRandom(),

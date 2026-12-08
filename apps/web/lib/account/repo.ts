@@ -23,9 +23,8 @@ export async function deleteAccount(userId: string) {
 
 /** GDPR export: every row the user owns. */
 export async function exportAccount(userId: string) {
-  const [profile, experiences, resumes, applications, coverLetters, credits, referrals, publicProfile] = await Promise.all([
+  const [profile, resumes, applications, coverLetters, credits, referrals, publicProfile] = await Promise.all([
     db.query.profiles.findFirst({ where: eq(schema.profiles.id, userId) }),
-    db.query.experiences.findMany({ where: eq(schema.experiences.userId, userId) }),
     db.query.resumes.findMany({ where: eq(schema.resumes.userId, userId) }),
     db.query.applications.findMany({ where: eq(schema.applications.userId, userId) }),
     db.query.coverLetters.findMany({ where: eq(schema.coverLetters.userId, userId) }),
@@ -38,7 +37,6 @@ export async function exportAccount(userId: string) {
   return {
     exportedAt: new Date().toISOString(),
     profile: profile ?? null,
-    experiences,
     resumes,
     applications,
     coverLetters,
