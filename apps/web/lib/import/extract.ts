@@ -4,31 +4,60 @@
  * PDF when there is one. Nothing leaves the browser here; the text is then
  * sent to /api/ai/parse to be mapped onto the resume fields. */
 
+import { localeOfPath, type Locale } from '@/lib/i18n/config';
+
 const MAX_BYTES = 10 * 1024 * 1024;
 
 export type Extracted = { text: string; photo: string | null; kind: 'pdf' | 'docx' };
 
-export class ImportError extends Error {}
+export type ImportErrorCode = 'TOO_BIG' | 'SCANNED_PDF' | 'EMPTY' | 'OLD_DOC' | 'UNSUPPORTED';
+
+const IMPORT_MESSAGES: Record<Locale, Record<ImportErrorCode, string>> = {
+  it: {
+    TOO_BIG: 'Il file supera i 10 MB.',
+    SCANNED_PDF: 'Non riusciamo a leggere il testo di questo PDF. Probabilmente è una scansione: prova con il file Word o compila da zero.',
+    EMPTY: 'Il documento sembra vuoto.',
+    OLD_DOC: 'Il vecchio formato .doc non è supportato: salvalo come .docx o PDF.',
+    UNSUPPORTED: 'Carica un file PDF o Word (.docx).',
+  },
+  en: {
+    TOO_BIG: 'The file is larger than 10 MB.',
+    SCANNED_PDF: 'We cannot read the text in this PDF. It is probably a scan: try the Word file instead, or fill in your details from scratch.',
+    EMPTY: 'The document looks empty.',
+    OLD_DOC: 'The old .doc format is not supported. Save it as .docx or PDF.',
+    UNSUPPORTED: 'Upload a PDF or Word (.docx) file.',
+  },
+};
+
+/** A file we cannot import. `code` is stable; the message is in the page's
+ *  language (or the one passed in). */
+export class ImportError extends Error {
+  constructor(public code: ImportErrorCode, locale?: Locale) {
+    const l = locale ?? (typeof window === 'undefined' ? 'it' : localeOfPath(window.location.pathname));
+    super(IMPORT_MESSAGES[l][code]);
+  }
+}
+
+/** The message for an import error code, for callers that format their own. */
+export const importErrorMessage = (code: ImportErrorCode, locale: Locale) => IMPORT_MESSAGES[locale][code];
 
 export async function extractFile(file: File): Promise<Extracted> {
-  if (file.size > MAX_BYTES) throw new ImportError('Il file supera i 10 MB.');
+  if (file.size > MAX_BYTES) throw new ImportError('TOO_BIG');
   const name = file.name.toLowerCase();
   if (file.type === 'application/pdf' || name.endsWith('.pdf')) {
     const buf = await file.arrayBuffer();
     const [text, photo] = await Promise.all([pdfText(buf.slice(0)), pdfPhoto(buf.slice(0))]);
-    if (text.replace(/\s/g, '').length < 40) {
-      throw new ImportError('Non riusciamo a leggere il testo di questo PDF. Probabilmente è una scansione: prova con il file Word o compila da zero.');
-    }
+    if (text.replace(/\s/g, '').length < 40) throw new ImportError('SCANNED_PDF');
     return { text, photo, kind: 'pdf' };
   }
   if (name.endsWith('.docx') || file.type.includes('officedocument.wordprocessingml')) {
     const mammoth = await import('mammoth');
     const { value } = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
-    if (value.trim().length < 40) throw new ImportError('Il documento sembra vuoto.');
+    if (value.trim().length < 40) throw new ImportError('EMPTY');
     return { text: value, photo: null, kind: 'docx' };
   }
-  if (name.endsWith('.doc')) throw new ImportError('Il vecchio formato .doc non è supportato: salvalo come .docx o PDF.');
-  throw new ImportError('Carica un file PDF o Word (.docx).');
+  if (name.endsWith('.doc')) throw new ImportError('OLD_DOC');
+  throw new ImportError('UNSUPPORTED');
 }
 
 async function pdfjs() {

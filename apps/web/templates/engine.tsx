@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Design, ResumeData, SectionKey } from '@/lib/resume/schema';
-import type { Labels } from './labels';
+import { cleanGroups } from '@/lib/resume/normalise';
+import { levelLabel, type Labels } from './labels';
 
 /* ── Template contract ─────────────────────────────────────────────────────
    A template does not lay out pages itself. It declares:
@@ -61,12 +62,13 @@ export function lines(desc: string): Line[] {
     });
 }
 
-export function dateRange(from: string, to: string, L: Labels) {
-  const f = from.trim();
-  const t = to.trim();
-  if (!f && !t) return '';
+/** "from – to". "Present" only for items marked current: an empty end date on
+ *  a past item shows the start date alone instead of inventing an ongoing job. */
+export function dateRange(e: { from: string; to: string; current?: boolean }, L: Labels) {
+  const f = e.from.trim();
+  const t = e.current ? L.present : e.to.trim();
   if (!f) return t;
-  return `${f} – ${t || L.present}`;
+  return t ? `${f} – ${t}` : f;
 }
 
 export const fullName = (d: ResumeData) => [d.personal.firstName, d.personal.lastName].filter(Boolean).join(' ');
@@ -178,7 +180,7 @@ export function sectionBlocks(ctx: Ctx, key: SectionKey, style: SectionStyle = {
             <>
               <div className="e-row">
                 <h3 className="e-title">{e.role}</h3>
-                <span className="e-date">{dateRange(e.from, e.to, L)}</span>
+                <span className="e-date">{dateRange(e, L)}</span>
               </div>
               <div className="e-sub">{[e.company, e.city].filter(Boolean).join(' · ')}</div>
             </>
@@ -194,7 +196,7 @@ export function sectionBlocks(ctx: Ctx, key: SectionKey, style: SectionStyle = {
             <>
               <div className="e-row">
                 <h3 className="e-title">{e.degree}</h3>
-                <span className="e-date">{dateRange(e.from, e.to, L)}</span>
+                <span className="e-date">{dateRange(e, L)}</span>
               </div>
               <div className="e-sub">
                 {[e.institution, e.city].filter(Boolean).join(' · ')}
@@ -205,20 +207,21 @@ export function sectionBlocks(ctx: Ctx, key: SectionKey, style: SectionStyle = {
       ];
 
     case 'skills': {
-      const groups = d.skillGroups.filter((g) => g.skills.length);
-      if (!d.skills.length && !groups.length) return [];
+      // Groups are the only source (normaliseResume folds legacy flat lists in).
+      const groups = cleanGroups(d.skillGroups).filter((g) => g.skills.length);
+      if (!groups.length) return [];
       const mode = style.skills ?? 'chips';
       const render = (skills: string[]) =>
         mode === 'inline' ? <p className="skills-inline">{skills.join(' · ')}</p>
         : mode === 'list' ? <ul className="skills-list">{skills.map((s) => <li key={s}>{s}</li>)}</ul>
         : <ul className="chips">{skills.map((s) => <li key={s}>{s}</li>)}</ul>;
-      const out: Block[] = [title(L.skills, key)];
-      if (groups.length) {
-        groups.forEach((g) => out.push({ key: `sg-${g.id}`, node: <div className="skill-group"><h4>{g.name}</h4>{render(g.skills)}</div> }));
-      } else {
-        out.push({ key: 'sk', node: render(d.skills) });
-      }
-      return out;
+      return [
+        title(L.skills, key),
+        ...groups.map((g) => ({
+          key: `sg-${g.id}`,
+          node: g.name ? <div className="skill-group"><h4>{g.name}</h4>{render(g.skills)}</div> : <div className="skill-group">{render(g.skills)}</div>,
+        })),
+      ];
     }
 
     case 'languages':
@@ -233,11 +236,11 @@ export function sectionBlocks(ctx: Ctx, key: SectionKey, style: SectionStyle = {
                 <li key={l.id}>
                   <span className="l-name">{l.name}</span>
                   {style.languages === 'dots' && levelDots(l.level) > 0 ? (
-                    <span className="l-dots" aria-label={l.level}>
+                    <span className="l-dots" aria-label={levelLabel(l.level, L)}>
                       {Array.from({ length: 6 }, (_, i) => <i key={i} className={i < levelDots(l.level) ? 'on' : ''} />)}
                     </span>
                   ) : (
-                    <span className="l-level">{l.level}</span>
+                    <span className="l-level">{levelLabel(l.level, L)}</span>
                   )}
                 </li>
               ))}

@@ -46,3 +46,20 @@ export function rateLimit(req: Request, { bucket = 'ai', limit = 30, windowMs = 
 
 /** The limit shared by every /api/ai route: 30 calls per 15 minutes per IP. */
 export const aiRateLimit = (req: Request) => rateLimit(req, { bucket: 'ai', limit: 30, windowMs: 15 * 60_000 });
+
+/** Per-account limit for the signed-in AI routes: 80 calls per hour per user,
+ *  on top of the per-IP limit (a shared office IP still has its own budget). */
+export function aiUserLimit(req: Request, userId: string) {
+  aiRateLimit(req);
+  const now = Date.now();
+  const windowMs = 60 * 60_000;
+  const key = `ai-user:${userId}`;
+  const list = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
+  if (list.length >= 80) {
+    const retryMin = Math.max(1, Math.ceil((windowMs - (now - list[0])) / 60_000));
+    hits.set(key, list);
+    throw new HttpError(429, 'RATE_LIMITED', `Troppe richieste. Riprova tra ${retryMin} minuti.`);
+  }
+  list.push(now);
+  hits.set(key, list);
+}

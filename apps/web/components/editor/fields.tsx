@@ -4,6 +4,8 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Check, Loader2, RotateCcw, Sparkles, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
+import { useT } from '@/lib/i18n/client';
+import { formsMessages } from './messages';
 
 const input =
   'w-full rounded-xl border border-line bg-white px-3.5 font-body text-[15px] text-ink outline-none transition-[border-color,box-shadow] ' +
@@ -44,23 +46,37 @@ export function Area({
   );
 }
 
-/** Month/year text field ("03/2021") with an optional "in corso" toggle. */
-export function DateRange({ from, to, onFrom, onTo, currentLabel = 'In corso' }: {
-  from: string; to: string; onFrom: (v: string) => void; onTo: (v: string) => void; currentLabel?: string;
+/** Month/year range bound to the item's `current` flag. Flags an end date
+ *  that comes before the start. */
+export function DateRange({ from, to, current, onChange }: {
+  from: string; to: string; current: boolean; onChange: (patch: { from?: string; to?: string; current?: boolean }) => void;
 }) {
-  const [current, setCurrent] = useState(!to && Boolean(from));
+  const m = useT(formsMessages).dates;
+  const a = monthIndex(from);
+  const b = monthIndex(to);
+  const wrong = !current && a !== null && b !== null && b < a;
   return (
     <div className="grid grid-cols-2 gap-3">
-      <Field label="Dal" value={from} onChange={(v) => onFrom(fmtMonth(v))} placeholder="MM/AAAA" inputMode="numeric" />
+      <Field label={m.from} value={from} onChange={(v) => onChange({ from: fmtMonth(v) })} placeholder={m.placeholder} inputMode="numeric" />
       <div>
-        <Field label="Al" value={current ? '' : to} onChange={(v) => onTo(fmtMonth(v))} placeholder={current ? currentLabel : 'MM/AAAA'} disabled={current} inputMode="numeric" />
+        <Field label={m.to} value={current ? '' : to} onChange={(v) => onChange({ to: fmtMonth(v) })} placeholder={current ? m.current : m.placeholder} disabled={current} inputMode="numeric" aria-invalid={wrong || undefined} />
         <label className="mt-2 flex cursor-pointer items-center gap-2 text-[13px] font-medium text-ink-2">
-          <input type="checkbox" checked={current} onChange={(e) => { setCurrent(e.target.checked); if (e.target.checked) onTo(''); }} className="size-4 accent-[var(--color-cobalt)]" />
-          {currentLabel}
+          <input type="checkbox" checked={current} onChange={(e) => onChange(e.target.checked ? { current: true, to: '' } : { current: false })} className="size-4 accent-[var(--color-cobalt)]" />
+          {m.current}
         </label>
       </div>
+      {wrong && <p className="col-span-2 -mt-1 text-[12.5px] font-medium text-coral-deep">{m.order}</p>}
     </div>
   );
+}
+
+/** "03/2021" -> 2021*12+3, "2019" -> 2019*12+1; null when there is no year. */
+function monthIndex(v: string) {
+  const y = /(19|20)\d{2}/.exec(v);
+  if (!y) return null;
+  const mm = /^(\d{1,2})[/.-]/.exec(v.trim());
+  const month = mm ? Math.min(12, Math.max(1, parseInt(mm[1], 10))) : 1;
+  return parseInt(y[0], 10) * 12 + month;
 }
 
 /** Auto-inserts the slash: "032021" -> "03/2021". Leaves free text (e.g. "2019") alone. */
@@ -71,19 +87,20 @@ function fmtMonth(v: string) {
 }
 
 /** Small "Migliora" button + inline proposal (accept / discard). */
-export function AiAssist({ run, onAccept, label = 'Migliora con un clic', disabled }: {
+export function AiAssist({ run, onAccept, label, disabled }: {
   run: () => Promise<string>; onAccept: (text: string) => void; label?: string; disabled?: boolean;
 }) {
+  const m = useT(formsMessages).ai;
   const [state, setState] = useState<{ k: 'idle' } | { k: 'busy' } | { k: 'ready'; text: string } | { k: 'error'; msg: string }>({ k: 'idle' });
   async function go() {
     setState({ k: 'busy' });
     try { setState({ k: 'ready', text: await run() }); }
-    catch (e) { setState({ k: 'error', msg: e instanceof Error ? e.message : 'Non disponibile ora.' }); }
+    catch (e) { setState({ k: 'error', msg: e instanceof Error ? e.message : m.unavailable }); }
   }
   return (
     <div className="contents">
       <button type="button" onClick={go} disabled={disabled || state.k === 'busy'} className="inline-flex items-center gap-1.5 rounded-full bg-violet-soft px-3 py-1 text-[12.5px] font-bold text-violet-deep transition-colors hover:bg-[#e2dbff] disabled:opacity-50">
-        {state.k === 'busy' ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} {label}
+        {state.k === 'busy' ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} {label ?? m.improve}
       </button>
       <AnimatePresence>
         {(state.k === 'ready' || state.k === 'error') && (
@@ -95,12 +112,12 @@ export function AiAssist({ run, onAccept, label = 'Migliora con un clic', disabl
               <p className="mt-2 rounded-xl bg-coral-soft px-3.5 py-2.5 text-[13px] font-medium text-coral-deep">{state.msg}</p>
             ) : (
               <div className="mt-2 rounded-2xl border border-violet/25 bg-violet-soft/50 p-4">
-                <p className="text-[12px] font-bold text-violet-deep">Proposta</p>
+                <p className="text-[12px] font-bold text-violet-deep">{m.proposal}</p>
                 <p className="mt-2 whitespace-pre-line font-body text-[14px] leading-relaxed text-ink">{state.text}</p>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <button type="button" onClick={() => { onAccept(state.text); setState({ k: 'idle' }); }} className="inline-flex items-center gap-1.5 rounded-full bg-violet px-3.5 py-1.5 text-[13px] font-bold text-white hover:bg-violet-deep"><Check size={14} /> Usa questo testo</button>
-                  <button type="button" onClick={go} className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-bold text-ink-2 hover:bg-white"><RotateCcw size={13} /> Un’altra proposta</button>
-                  <button type="button" onClick={() => setState({ k: 'idle' })} className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-bold text-mute hover:bg-white"><X size={13} /> Scarta</button>
+                  <button type="button" onClick={() => { onAccept(state.text); setState({ k: 'idle' }); }} className="inline-flex items-center gap-1.5 rounded-full bg-violet px-3.5 py-1.5 text-[13px] font-bold text-white hover:bg-violet-deep"><Check size={14} /> {m.use}</button>
+                  <button type="button" onClick={go} className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-bold text-ink-2 hover:bg-white"><RotateCcw size={13} /> {m.another}</button>
+                  <button type="button" onClick={() => setState({ k: 'idle' })} className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-bold text-mute hover:bg-white"><X size={13} /> {m.discard}</button>
                 </div>
               </div>
             )}
@@ -111,10 +128,17 @@ export function AiAssist({ run, onAccept, label = 'Migliora con un clic', disabl
   );
 }
 
-/** Chip input: Enter or comma adds, Backspace on empty removes the last. */
-export function Chips({ label, values, onChange, placeholder, suggestions = [] }: {
+const SKILL_MIME = 'application/x-pc-skill';
+
+/** Chip input: Enter or comma adds, Backspace on empty removes the last.
+ *  With `group`, chips can be dragged into another Chips with a group, which
+ *  receives them through onReceive. */
+export function Chips({ label, values, onChange, placeholder, suggestions = [], group, onReceive, dropHint }: {
   label: string; values: string[]; onChange: (v: string[]) => void; placeholder?: string; suggestions?: string[];
+  group?: string; onReceive?: (skill: string, from: string) => void; dropHint?: string;
 }) {
+  const [over, setOver] = useState(false);
+  const m = useT(formsMessages).chips;
   const [draft, setDraft] = useState('');
   const add = (raw: string) => {
     const parts = raw.split(/[,;\n]/).map((s) => s.trim()).filter(Boolean);
@@ -126,12 +150,29 @@ export function Chips({ label, values, onChange, placeholder, suggestions = [] }
   return (
     <div>
       <span className="mb-1.5 block text-[12.5px] font-bold text-ink-2">{label}</span>
-      <div className="flex flex-wrap gap-1.5 rounded-xl border border-line bg-white p-2 transition-[border-color,box-shadow] focus-within:border-cobalt focus-within:shadow-[0_0_0_4px_rgb(47_69_255/0.1)]">
+      <div
+        onDragOver={group ? (e) => { if (e.dataTransfer.types.includes(SKILL_MIME)) { e.preventDefault(); setOver(true); } } : undefined}
+        onDragLeave={group ? () => setOver(false) : undefined}
+        onDrop={group ? (e) => {
+          setOver(false);
+          const raw = e.dataTransfer.getData(SKILL_MIME);
+          if (!raw) return;
+          e.preventDefault();
+          const { skill, from } = JSON.parse(raw) as { skill: string; from: string };
+          if (from !== group) onReceive?.(skill, from);
+        } : undefined}
+        title={group ? dropHint : undefined}
+        className={cn('flex flex-wrap gap-1.5 rounded-xl border bg-white p-2 transition-[border-color,box-shadow,background-color] focus-within:border-cobalt focus-within:shadow-[0_0_0_4px_rgb(47_69_255/0.1)]', over ? 'border-cobalt bg-cobalt-soft/40' : 'border-line')}
+      >
         <AnimatePresence initial={false}>
           {values.map((v) => (
             <motion.span key={v} layout initial={{ opacity: 0, scale: 0.7 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.7 }} className="inline-flex items-center gap-1 rounded-full bg-cobalt-soft py-1 pl-3 pr-1.5 text-[13px] font-bold text-cobalt-deep">
-              {v}
-              <button type="button" onClick={() => onChange(values.filter((x) => x !== v))} className="grid size-5 place-items-center rounded-full hover:bg-white/70" aria-label={`Rimuovi ${v}`}><X size={12} /></button>
+              <span
+                draggable={Boolean(group)}
+                onDragStart={group ? (e) => { e.dataTransfer.setData(SKILL_MIME, JSON.stringify({ skill: v, from: group })); e.dataTransfer.effectAllowed = 'move'; } : undefined}
+                className={group ? 'cursor-grab active:cursor-grabbing' : undefined}
+              >{v}</span>
+              <button type="button" onClick={() => onChange(values.filter((x) => x !== v))} className="grid size-5 place-items-center rounded-full hover:bg-white/70" aria-label={m.remove(v)}><X size={12} /></button>
             </motion.span>
           ))}
         </AnimatePresence>
@@ -143,7 +184,7 @@ export function Chips({ label, values, onChange, placeholder, suggestions = [] }
             else if (e.key === 'Backspace' && !draft && values.length) onChange(values.slice(0, -1));
           }}
           onBlur={() => draft && add(draft)}
-          placeholder={values.length ? '' : placeholder}
+          placeholder={values.length ? '' : placeholder ?? m.placeholder}
           className="min-w-[8rem] flex-1 bg-transparent px-1.5 py-1 font-body text-[14px] outline-none placeholder:text-mute/55"
         />
       </div>

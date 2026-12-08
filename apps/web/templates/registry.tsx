@@ -202,11 +202,12 @@ const monogramma: TemplateDef = {
 };
 
 /* 11. Europass: label column on the left, EU structure. */
-function euroHeader(ctx: Ctx, pa: boolean) {
+function euroHeader(ctx: Ctx) {
   const p = ctx.data.personal;
+  // Europass has fields for birth date and nationality; they show when filled.
   const rows: [string, string][] = [
     [ctx.L.city, p.city], [ctx.L.phone, p.phone], [ctx.L.email, p.email], [ctx.L.linkedin, p.linkedin], [ctx.L.website, p.website],
-    ...(pa ? ([[ctx.L.birthDate, p.birthDate], [ctx.L.nationality, p.nationality]] as [string, string][]) : []),
+    [ctx.L.birthDate, p.birthDate], [ctx.L.nationality, p.nationality],
   ];
   return (
     <header className="head">
@@ -236,7 +237,7 @@ const europass: TemplateDef = {
   id: 'europass', name: 'Europass', description: 'Il formato europeo, riconosciuto in tutta l’UE.',
   layout: 'europass', photo: true, ats: 3, defaults: { accent: 'cobalt', font: 'inter' },
   className: 't-europass', pad: [40, 48, 44, 48],
-  Header: (ctx) => euroHeader(ctx, false),
+  Header: (ctx) => euroHeader(ctx),
   blocks: (ctx) => ({ main: [...orderedBlocks(ctx, null, { euro: true, skills: 'inline' }), ...privacyBlock(ctx)] }),
 };
 
@@ -245,13 +246,13 @@ const europassPa: TemplateDef = {
   id: 'europass-pa', name: 'Europass PA', description: 'Per concorsi pubblici: dati anagrafici e dichiarazione ai sensi del D.P.R. 445/2000.',
   layout: 'europass', photo: true, ats: 3, defaults: { accent: 'ink', font: 'inter' },
   className: 't-europass t-europass-pa', pad: [40, 48, 44, 48],
-  Header: (ctx) => euroHeader(ctx, true),
+  Header: (ctx) => euroHeader(ctx),
   blocks: (ctx) => ({
     main: [
       ...orderedBlocks(ctx, null, { euro: true, skills: 'inline' }),
       { key: 'decl', node: <p className="privacy decl">{ctx.L.selfDeclaration}</p> },
       ...privacyBlock(ctx),
-      { key: 'sign', node: <div className="sign"><span>Luogo e data</span><span>Firma</span></div> },
+      { key: 'sign', node: <div className="sign"><span>{ctx.L.place}, {ctx.L.dateLabel}</span><span>{ctx.L.signature}</span></div> },
     ],
   }),
 };

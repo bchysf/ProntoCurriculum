@@ -54,3 +54,9 @@ export function docVars(design: Design): CSSProperties {
 // at 794x1123 px maps exactly onto one PDF page.
 export const PAGE_W = 794;
 export const PAGE_H = 1123;
+
+/** Accent colour names in the site language (ACCENT_HEX.label is the Italian one). */
+export const ACCENT_NAMES: Record<'it' | 'en', Record<Accent, string>> = {
+  it: { cobalt: 'Cobalto', coral: 'Corallo', saffron: 'Zafferano', teal: 'Verde acqua', violet: 'Viola', ink: 'Inchiostro', forest: 'Bosco', burgundy: 'Bordeaux' },
+  en: { cobalt: 'Cobalt', coral: 'Coral', saffron: 'Saffron', teal: 'Teal', violet: 'Violet', ink: 'Ink', forest: 'Forest', burgundy: 'Burgundy' },
+};

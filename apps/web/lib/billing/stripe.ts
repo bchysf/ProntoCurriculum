@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { db, schema } from '@/db';
 import { HttpError } from '@/lib/api';
 import { isUuid } from '@/lib/ids';
+import { href } from '@/lib/i18n/routes';
 
 const SITE = () => (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://prontocurriculum.it').replace(/\/$/, '');
 
@@ -17,8 +18,12 @@ export function stripe() {
 }
 
 export const PACKS = {
-  single: { credits: 1, amount: 199, name: '1 CV in PDF e Word' },
-  triple: { credits: 3, amount: 499, name: '3 CV in PDF e Word' },
+  single: { credits: 1, amount: 199, name: { it: '1 CV in PDF e Word', en: '1 CV as PDF and Word' } },
+  triple: { credits: 3, amount: 499, name: { it: '3 CV in PDF e Word', en: '3 CVs as PDF and Word' } },
+} as const;
+const PACK_TEXT = {
+  it: 'Download del curriculum senza limiti di modifica, in PDF e Word.',
+  en: 'Download your CV as PDF and Word, and edit it as often as you like.',
 } as const;
 export type Pack = keyof typeof PACKS;
 
@@ -26,12 +31,13 @@ export const CheckoutSchema = z.object({
   pack: z.enum(['single', 'triple']),
   resumeId: z.string().optional(),
   returnTo: z.string().max(300).optional(),
+  locale: z.enum(['it', 'en']).optional(),
 });
 
 /** Only same-site relative paths: blocks open redirects via returnTo. */
-function safePath(p: string | undefined) {
-  if (!p || !p.startsWith('/') || p.startsWith('//') || /[\\\s]/.test(p)) return '/area-personale';
-  return p.split('?')[0].split('#')[0] || '/area-personale';
+function safePath(p: string | undefined, fallback: string) {
+  if (!p || !p.startsWith('/') || p.startsWith('//') || /[\\\s]/.test(p)) return fallback;
+  return p.split('?')[0].split('#')[0] || fallback;
 }
 
 export async function createCheckout(user: { id: string; email: string }, input: z.infer<typeof CheckoutSchema>) {
@@ -45,11 +51,12 @@ export async function createCheckout(user: { id: string; email: string }, input:
     });
     if (r) resumeId = r.id;
   }
-  const back = `${SITE()}${safePath(input.returnTo)}`;
+  const locale = input.locale ?? 'it';
+  const back = `${SITE()}${safePath(input.returnTo, href('dashboard', locale))}`;
   const metadata = { userId: user.id, credits: String(pack.credits), resumeId };
   const session = await stripe().checkout.sessions.create({
     mode: 'payment',
-    locale: 'it',
+    locale,
     client_reference_id: user.id,
     customer_email: user.email || undefined,
     line_items: [{
@@ -57,7 +64,7 @@ export async function createCheckout(user: { id: string; email: string }, input:
       price_data: {
         currency: 'eur',
         unit_amount: pack.amount,
-        product_data: { name: pack.name, description: 'Download del curriculum senza limiti di modifica, in PDF e Word.' },
+        product_data: { name: pack.name[locale], description: PACK_TEXT[locale] },
       },
     }],
     metadata,

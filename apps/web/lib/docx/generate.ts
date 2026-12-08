@@ -1,7 +1,8 @@
 import 'server-only';
-import { AlignmentType, BorderStyle, Document, Packer, Paragraph, TextRun } from 'docx';
+import { AlignmentType, BorderStyle, Document, Packer, Paragraph, TabStopPosition, TabStopType, TextRun } from 'docx';
 import type { Design, ResumeData, SectionKey } from '@/lib/resume/schema';
-import { LABELS } from '@/templates/labels';
+import { cleanGroups } from '@/lib/resume/normalise';
+import { LABELS, levelLabel } from '@/templates/labels';
 import { ACCENT_HEX } from '@/templates/tokens';
 import { dateRange, fullName, lines, visibleSections } from '@/templates/engine';
 
@@ -100,7 +101,7 @@ export async function generateDocx(data: ResumeData, design: Design): Promise<Bu
       if (!items.length) return;
       heading(L.experience);
       for (const e of items) {
-        entryHead(e.role.trim() || e.company.trim(), dateRange(e.from, e.to, L));
+        entryHead(e.role.trim() || e.company.trim(), dateRange(e, L));
         meta([e.role.trim() ? e.company.trim() : '', e.city.trim()].filter(Boolean).join(', '));
         description(e.description);
       }
@@ -110,7 +111,7 @@ export async function generateDocx(data: ResumeData, design: Design): Promise<Bu
       if (!items.length) return;
       heading(L.education);
       for (const e of items) {
-        entryHead(e.degree.trim() || e.institution.trim(), dateRange(e.from, e.to, L));
+        entryHead(e.degree.trim() || e.institution.trim(), dateRange(e, L));
         meta([
           e.degree.trim() ? e.institution.trim() : '',
           e.city.trim(),
@@ -120,22 +121,18 @@ export async function generateDocx(data: ResumeData, design: Design): Promise<Bu
       }
     },
     skills: () => {
-      const groups = data.skillGroups.filter((g) => g.skills.some((s) => s.trim()));
-      const flat = data.skills.map((s) => s.trim()).filter(Boolean);
-      if (!groups.length && !flat.length) return;
+      // Groups are the only source, as in the templates.
+      const groups = cleanGroups(data.skillGroups).filter((g) => g.skills.length);
+      if (!groups.length) return;
       heading(L.skills);
-      if (groups.length) {
-        for (const g of groups) {
-          out.push(new Paragraph({
-            spacing: { after: 80 },
-            children: [
-              ...(g.name.trim() ? [run(`${g.name.trim()}: `, { bold: true, size: sz(20), color: INK })] : []),
-              run(g.skills.map((s) => s.trim()).filter(Boolean).join('  ·  '), { size: sz(20) }),
-            ],
-          }));
-        }
-      } else {
-        out.push(new Paragraph({ spacing: { after: 120 }, children: [run(flat.join('  ·  '), { size: sz(20) })] }));
+      for (const g of groups) {
+        out.push(new Paragraph({
+          spacing: { after: 80 },
+          children: [
+            ...(g.name ? [run(`${g.name}: `, { bold: true, size: sz(20), color: INK })] : []),
+            run(g.skills.join('  ·  '), { size: sz(20) }),
+          ],
+        }));
       }
     },
     languages: () => {
@@ -146,7 +143,7 @@ export async function generateDocx(data: ResumeData, design: Design): Promise<Bu
         spacing: { after: 120 },
         children: items.flatMap((l, i) => [
           run(l.name.trim(), { bold: true, size: sz(20), color: INK }),
-          ...(l.level.trim() ? [run(` (${l.level.trim()})`, { size: sz(20), color: MUTED })] : []),
+          ...(l.level.trim() ? [run(` (${levelLabel(l.level, L)})`, { size: sz(20), color: MUTED })] : []),
           ...(i < items.length - 1 ? [run('   |   ', { size: sz(20), color: 'CBD5E1' })] : []),
         ]),
       }));
@@ -182,12 +179,29 @@ export async function generateDocx(data: ResumeData, design: Design): Promise<Bu
 
   for (const key of visibleSections(design)) sections[key]?.();
 
+  // Public-sector applications: the self-declaration, as on the Europass PA template.
+  const pa = design.template === 'europass-pa';
+  if (pa) {
+    out.push(new Paragraph({
+      spacing: { before: 360, after: 60 },
+      children: [run(L.selfDeclaration, { italics: true, size: 17, color: MUTED })],
+    }));
+  }
+
   if (data.privacyClause) {
     out.push(new Paragraph({
       spacing: { before: 360, after: 60 },
       border: { top: { color: RULE, space: 12, style: BorderStyle.SINGLE, size: 6 } },
       alignment: AlignmentType.LEFT,
       children: [run(L.privacyClause, { italics: true, size: 16, color: FAINT })],
+    }));
+  }
+
+  if (pa) {
+    out.push(new Paragraph({
+      spacing: { before: 480 },
+      tabStops: [{ type: TabStopType.RIGHT, position: TabStopPosition.MAX }],
+      children: [run(`${L.place}, ${L.dateLabel}`, { size: 18, color: MUTED }), new TextRun({ text: `\t${L.signature}`, size: 18, color: MUTED })],
     }));
   }
 
