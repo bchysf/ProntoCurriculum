@@ -40,8 +40,9 @@ function projectRef() {
    collected; the one pointing at the app's own Supabase project wins. */
 export function dbTarget(): DbTarget {
   const e = process.env;
-  // The integration's POSTGRES_* values are maintained by Supabase itself, so
-  // they come first; a hand-set DATABASE_URL can point at a stale pooler.
+  // The integration's POSTGRES_* values are maintained by Supabase itself (the
+  // database is created from Vercel Storage), so they come first; a hand-set
+  // DATABASE_URL can point at a stale pooler.
   const candidates = [
     parseDbUrl(e.POSTGRES_URL, 'POSTGRES_URL'),
     parseDbUrl(e.POSTGRES_PRISMA_URL, 'POSTGRES_PRISMA_URL'),
