@@ -1,5 +1,5 @@
-// Runs `next build` with NODE_ENV=production. The Vercel project carries a
-// NODE_ENV=development variable from the old app, which `next build` rejects.
+// Runs `next build` with NODE_ENV=production, whatever the shell or a
+// project variable says: `next build` rejects any other value.
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 
