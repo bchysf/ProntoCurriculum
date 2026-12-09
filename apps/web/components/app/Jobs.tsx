@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, LayoutGroup, animate, motion, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
-import { ArrowRight, ArrowUpRight, Bookmark, BookmarkCheck, Check, ChevronDown, Loader2, MapPin, Search, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Bookmark, BookmarkCheck, Check, ChevronDown, Loader2, MapPin, Search, X } from 'lucide-react';
 import { api } from '@/lib/client/api';
 import { useHref, useLocale, useT } from '@/lib/i18n/client';
 import {
@@ -13,9 +13,9 @@ import {
 import { jobsMessages } from './jobsMessages';
 import { cn } from '@/lib/cn';
 
-/* The job board, built from the same pieces as the home page: big type under
-   a short colour rule, large white cards, a dark panel for the score out of
-   100, and words highlighted in the ad text. */
+/* The job board: a list of jobs beside the one being read, as on the big job
+   sites, drawn with the home page's pieces (white cards, the dark score panel,
+   highlighted skills). */
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 type Sort = 'match' | 'hot' | 'recent' | 'salary';
@@ -64,7 +64,6 @@ export function Jobs({ initialCountry, apiBase = '/api/jobs' }: { initialCountry
   const [forYou, setForYou] = useState<ForYou | null | 'none'>(null);
   const [open, setOpen] = useState<RankedJob | null>(null);
   const [saved, setSaved] = useState<Set<string>>(new Set());
-  const [showFilters, setShowFilters] = useState(false);
   const submitted = useRef({ q: '', where: '', country: initialCountry });
   const seq = useRef(0);
   const haveInitial = useRef(false);
@@ -149,19 +148,36 @@ export function Jobs({ initialCountry, apiBase = '/api/jobs' }: { initialCountry
 
 
   const best = forYou && forYou !== 'none' ? forYou.best : [];
-  const hot = forYou && forYou !== 'none' ? forYou.hot : [];
+  const picks = useMemo(() => {
+    if (!forYou || forYou === 'none') return [];
+    const seen = new Set<string>();
+    return [...forYou.best, ...forYou.hot].filter((j) => (seen.has(j.id) ? false : (seen.add(j.id), true)));
+  }, [forYou]);
+  const [tab, setTab] = useState<'foryou' | 'search'>('foryou');
+  const [sel, setSel] = useState<string | null>(null);
+  const [sheet, setSheet] = useState(false);
+  useEffect(() => { if (forYou === 'none' || (forYou && !forYou.best.length)) setTab('search'); }, [forYou]);
+
+  const list = tab === 'foryou' ? picks : jobs;
+  const current = list.find((j) => j.id === sel) ?? list[0] ?? null;
+  const pick = (j: RankedJob) => {
+    setSel(j.id);
+    if (window.matchMedia('(max-width: 1023px)').matches) setSheet(true);
+  };
+  const doSubmit = (e?: React.FormEvent) => { setTab('search'); setSel(null); submit(e); };
+  const listLoading = tab === 'foryou' ? forYou === null : loading && !jobs.length;
+  const extra = forYou && forYou !== 'none' ? [...forYou.titles, ...forYou.skills, ...forYou.titles.flatMap((t) => t.split(/\s+/)).filter((w) => w.length > 3 && !GENERIC_TITLE_WORDS.has(w.toLowerCase()))] : [];
 
   return (
     <div className="mx-auto max-w-[1240px]">
-      <motion.h1 initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: EASE }} className="text-[clamp(2.2rem,4.4vw,3.4rem)] font-bold leading-[1] tracking-[-0.04em]">
+      <motion.h1 initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: EASE }} className="text-[clamp(1.9rem,3vw,2.6rem)] font-bold leading-none tracking-[-0.035em]">
         {m.title}
       </motion.h1>
-      <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.15 }} className="mt-3 max-w-xl font-body text-[16px] text-mute">{m.lead}</motion.p>
 
       {/* ── search ── */}
       <motion.form
-        onSubmit={submit} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: EASE, delay: 0.1 }}
-        className="mt-8 grid gap-1 rounded-3xl bg-white p-2 shadow-card ring-1 ring-black/5 md:grid-cols-[1.5fr_1fr_200px_auto]"
+        onSubmit={doSubmit} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: EASE, delay: 0.08 }}
+        className="mt-6 grid grid-cols-1 gap-1 rounded-3xl bg-white p-2 shadow-card ring-1 ring-black/5 md:grid-cols-[1.5fr_1fr_190px_auto]"
       >
         <SearchField label={m.what} value={q} onChange={setQ} placeholder={m.whatPh} icon={<Search size={18} />} />
         <SearchField label={m.where} value={where} onChange={setWhere} placeholder={m.wherePh} icon={<MapPin size={18} />} />
@@ -173,101 +189,109 @@ export function Jobs({ initialCountry, apiBase = '/api/jobs' }: { initialCountry
           <ChevronDown size={16} className="pointer-events-none absolute bottom-4 right-4 text-mute" />
         </label>
         <button type="submit" className="group inline-flex items-center justify-center gap-2 rounded-full bg-cobalt px-8 py-4 text-[15px] font-bold text-white transition-colors hover:bg-cobalt-deep">
-          {loading ? <Loader2 size={17} className="animate-spin" /> : null}{m.search}
+          {loading && tab === 'search' ? <Loader2 size={17} className="animate-spin" /> : null}{m.search}
           <ArrowRight size={17} className="transition-transform group-hover:translate-x-0.5" />
         </button>
       </motion.form>
 
-      {/* ── for you ── */}
-      {forYou === null && <div className="mt-16 grid gap-5 lg:grid-cols-[1.25fr_1fr]"><div className="h-80 animate-pulse rounded-3xl bg-white" /><div className="h-80 animate-pulse rounded-3xl bg-ink/90" /></div>}
-      {forYou === 'none' || (forYou && !best.length) ? (
-        <div className="mt-14 flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-white p-7 shadow-card ring-1 ring-black/5">
-          <p className="max-w-xl font-body text-[15.5px] text-ink-2">{m.forYouEmpty}</p>
-          <Link href={to('profile')} className="inline-flex items-center gap-2 rounded-full bg-ink px-5 py-3 text-[14px] font-bold text-white hover:bg-ink-2">{m.completeProfile} <ArrowRight size={16} /></Link>
+      {/* ── tabs ── */}
+      <LayoutGroup id="job-tabs">
+        <nav className="mt-8 flex gap-8 border-b border-line" aria-label={m.title}>
+          {(['foryou', 'search'] as const).map((t) => (
+            <button key={t} type="button" onClick={() => { setTab(t); setSel(null); }} aria-current={tab === t} className={cn('relative pb-3.5 text-[15px] font-bold transition-colors', tab === t ? 'text-ink' : 'text-mute hover:text-ink')}>
+              {t === 'foryou' ? m.forYou : m.searchTab}
+              {tab === t && <motion.span layoutId="tab-line" className="absolute inset-x-0 -bottom-px h-[3px] rounded-full bg-cobalt" transition={{ type: 'spring', stiffness: 500, damping: 40 }} />}
+            </button>
+          ))}
+        </nav>
+      </LayoutGroup>
+
+      {/* ── filters ── */}
+      {tab === 'search' && (
+        <div className="mt-5 flex flex-wrap items-center gap-2">
+          <FilterMenu label={m.categories} count={filters.category.length}>
+            {cats.map((c) => <MenuOption key={c} on={filters.category.includes(c)} label={m.cat[c]} n={facets?.category[c]} onClick={() => toggle('category', c)} />)}
+          </FilterMenu>
+          <FilterMenu label={m.mode} count={filters.mode.length}>
+            {WORK_MODES.filter((v) => facets?.workMode[v] || filters.mode.includes(v)).map((v) => <MenuOption key={v} on={filters.mode.includes(v)} label={m.modes[v]} n={facets?.workMode[v]} onClick={() => toggle('mode', v)} />)}
+          </FilterMenu>
+          <FilterMenu label={m.level} count={filters.seniority.length}>
+            {SENIORITIES.filter((v) => facets?.seniority[v] || filters.seniority.includes(v)).map((v) => <MenuOption key={v} on={filters.seniority.includes(v)} label={m.seniority[v]} n={facets?.seniority[v]} onClick={() => toggle('seniority', v)} />)}
+          </FilterMenu>
+          <FilterMenu label={m.type} count={filters.type.length}>
+            {EMPLOYMENT_TYPES.filter((v) => facets?.employmentType[v] || filters.type.includes(v)).map((v) => <MenuOption key={v} on={filters.type.includes(v)} label={m.types[v]} n={facets?.employmentType[v]} onClick={() => toggle('type', v)} />)}
+          </FilterMenu>
+          <FilterMenu label={m.posted} count={filters.posted ? 1 : 0}>
+            {m.postedOpts.map(([d, label]) => <MenuOption key={d} radio on={filters.posted === d} label={label} onClick={() => setFilters((f) => ({ ...f, posted: f.posted === d ? null : d }))} />)}
+          </FilterMenu>
+          <FilterMenu label={m.salaryShort} count={filters.salaryMin ? 1 : 0}>
+            <div className="p-2"><SalarySelect value={filters.salaryMin} country={res?.country ?? country} anyLabel={m.anySalary} onChange={(v) => setFilters((f) => ({ ...f, salaryMin: v }))} /></div>
+          </FilterMenu>
+          {active > 0 && <button type="button" onClick={() => setFilters(NO_FILTERS)} className="ml-1 text-[13.5px] font-bold text-cobalt hover:underline">{m.reset}</button>}
         </div>
-      ) : null}
-      {best.length > 0 && forYou && forYou !== 'none' && (
-        <section className="mt-20">
-          <SectionTitle rule="bg-teal" title={m.forYou} text={m.forYouFrom(forYou.titles.join(', '))} />
-          <BestMatch j={best[0]!} extra={[...forYou.titles, ...forYou.skills, ...forYou.titles.flatMap((t) => t.split(/\s+/)).filter((w) => w.length > 3 && !GENERIC_TITLE_WORDS.has(w.toLowerCase()))]} onOpen={() => setOpen(best[0]!)} onTailor={() => tailorJob(best[0]!, to('tailor'))} />
-          {best.length > 1 && (
-            <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {best.slice(1, 7).map((j, i) => <PickCard key={j.id} j={j} i={i} onOpen={() => setOpen(j)} />)}
-            </div>
-          )}
-        </section>
       )}
 
-      {hot.length > 0 && <HotBand jobs={hot} onOpen={setOpen} />}
+      {/* ── count and order ── */}
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-[13.5px]">
+        <p className="text-mute">
+          {tab === 'foryou'
+            ? (forYou && forYou !== 'none' && best.length ? m.forYouFrom(forYou.titles.join(', ')) : '')
+            : (res ? <><span className="font-bold text-ink">{m.results(res.total)}</span>{submitted.current.q ? ` · ${submitted.current.q}` : ''}</> : '')}
+        </p>
+        {tab === 'search' && (
+          <p className="flex items-center gap-1 text-mute">
+            {m.sortBy}
+            {(['match', 'hot', 'recent', 'salary'] as const).filter((s) => s !== 'match' || res?.personalised !== false).map((s) => (
+              <button key={s} type="button" onClick={() => setSort(s)} className={cn('rounded-full px-2.5 py-1 font-bold transition-colors', sort === s ? 'bg-cobalt-soft text-cobalt' : 'text-ink-2 hover:text-ink')}>{m.sorts[s]}</button>
+            ))}
+          </p>
+        )}
+      </div>
 
-      {/* ── every job ── */}
-      <section className="mt-20">
-        <SectionTitle rule="bg-cobalt" title={m.allJobs} text={res ? m.results(res.total) : ''} />
+      {error && tab === 'search' && <p className="mt-4 rounded-2xl bg-coral-soft px-5 py-4 text-[14px] font-medium text-coral-deep">{error}</p>}
 
-        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-2 [scrollbar-width:none]">
-          <Pill on={!filters.category.length} onClick={() => setFilters((f) => ({ ...f, category: [] }))}>{m.allFields}</Pill>
-          {cats.map((c) => (
-            <Pill key={c} on={filters.category.includes(c)} onClick={() => toggle('category', c)} count={facets?.category[c]}>{m.cat[c]}</Pill>
-          ))}
-        </div>
-
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          <button type="button" onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters} className={cn('inline-flex h-11 items-center gap-2 rounded-full px-5 text-[14px] font-bold transition-colors', showFilters || active ? 'bg-ink text-white' : 'bg-white text-ink shadow-card ring-1 ring-black/5 hover:bg-cloud')}>
-            <SlidersHorizontal size={16} /> {m.filters}{active ? ` · ${active}` : ''}
-          </button>
-          {active > 0 && <button type="button" onClick={() => setFilters(NO_FILTERS)} className="text-[13.5px] font-bold text-mute hover:text-ink">{m.reset}</button>}
-          <LayoutGroup id="job-sort">
-            <nav className="ml-auto flex rounded-full bg-white p-1 shadow-card ring-1 ring-black/5" aria-label={m.sort}>
-              {(['match', 'hot', 'recent', 'salary'] as const).filter((s) => s !== 'match' || res?.personalised !== false).map((s) => (
-                <button key={s} type="button" onClick={() => setSort(s)} className={cn('relative rounded-full px-4 py-2 text-[13.5px] font-bold transition-colors', sort === s ? 'text-white' : 'text-ink-2 hover:text-ink')}>
-                  {sort === s && <motion.span layoutId="sort-pill" className="absolute inset-0 rounded-full bg-ink" transition={{ type: 'spring', stiffness: 500, damping: 40 }} />}
-                  <span className="relative">{m.sorts[s]}</span>
-                </button>
-              ))}
-            </nav>
-          </LayoutGroup>
-        </div>
-
-        <AnimatePresence initial={false}>
-          {showFilters && (
-            <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.4, ease: EASE }} className="overflow-hidden">
-              <div className="mt-4 grid gap-6 rounded-3xl bg-white p-6 shadow-card ring-1 ring-black/5 md:grid-cols-2 xl:grid-cols-5">
-                <ToggleGroup title={m.mode} items={WORK_MODES.map((v) => ({ key: v, label: m.modes[v], on: filters.mode.includes(v), n: facets?.workMode[v], click: () => toggle('mode', v) }))} />
-                <ToggleGroup title={m.level} items={SENIORITIES.map((v) => ({ key: v, label: m.seniority[v], on: filters.seniority.includes(v), n: facets?.seniority[v], click: () => toggle('seniority', v) }))} />
-                <ToggleGroup title={m.type} items={EMPLOYMENT_TYPES.map((v) => ({ key: v, label: m.types[v], on: filters.type.includes(v), n: facets?.employmentType[v], click: () => toggle('type', v) }))} />
-                <ToggleGroup title={m.posted} items={m.postedOpts.map(([d, label]) => ({ key: String(d), label, on: filters.posted === d, click: () => setFilters((f) => ({ ...f, posted: f.posted === d ? null : d })) }))} />
-                <div>
-                  <p className="text-[13px] font-bold text-mute">{m.salary}</p>
-                  <SalarySelect value={filters.salaryMin} country={res?.country ?? country} anyLabel={m.anySalary} onChange={(v) => setFilters((f) => ({ ...f, salaryMin: v }))} />
-                </div>
-              </div>
-            </motion.div>
+      {/* ── list and detail ── */}
+      <div className="mt-4 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
+        <div className="min-w-0">
+          {listLoading && <Skeletons label={m.loading} />}
+          {tab === 'foryou' && forYou !== null && !picks.length && (
+            <div className="rounded-3xl bg-white p-7 shadow-card ring-1 ring-black/5">
+              <p className="font-body text-[15px] text-ink-2">{m.forYouEmpty}</p>
+              <Link href={to('profile')} className="mt-5 inline-flex items-center gap-2 rounded-full bg-ink px-5 py-3 text-[14px] font-bold text-white hover:bg-ink-2">{m.completeProfile} <ArrowRight size={16} /></Link>
+            </div>
           )}
-        </AnimatePresence>
+          {tab === 'search' && !loading && !error && res && !jobs.length && <p className="rounded-3xl bg-white px-6 py-12 text-center font-body text-[15px] text-mute shadow-card">{m.none}</p>}
 
-        {loading && !jobs.length && <Skeletons label={m.loading} />}
-        {error && <p className="mt-6 rounded-2xl bg-coral-soft px-5 py-4 text-[14px] font-medium text-coral-deep">{error}</p>}
-        {!loading && !error && res && !jobs.length && <p className="mt-6 rounded-3xl bg-white px-6 py-14 text-center font-body text-[15px] text-mute shadow-card">{m.none}</p>}
+          <ul className={cn('space-y-3 transition-opacity', tab === 'search' && loading && jobs.length > 0 && 'opacity-50')}>
+            {!listLoading && list.map((j, i) => (
+              <motion.li key={`${tab}-${j.id}`} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: EASE, delay: Math.min(i, 8) * 0.04 }}>
+                <ListCard j={j} active={current?.id === j.id} onOpen={() => pick(j)} saved={saved.has(j.id)} onSave={() => void save(j)} />
+              </motion.li>
+            ))}
+          </ul>
 
-        <ul className={cn('mt-6 grid grid-cols-1 gap-5 transition-opacity xl:grid-cols-2', loading && jobs.length > 0 && 'opacity-50')}>
-          {jobs.map((j, i) => (
-            <motion.li key={j.id} initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-40px' }} transition={{ duration: 0.6, ease: EASE, delay: (i % 2) * 0.08 }}>
-              <JobCard j={j} onOpen={() => setOpen(j)} saved={saved.has(j.id)} onSave={() => void save(j)} />
-            </motion.li>
-          ))}
-        </ul>
-
-        {res && jobs.length > 0 && page < 5 && res.jobs.length >= 20 && (
-          <div className="mt-8 flex justify-center">
-            <button type="button" disabled={loading} onClick={() => void run({ page: page + 1, append: true })} className="inline-flex h-12 items-center gap-2 rounded-full bg-white px-7 text-[14.5px] font-bold shadow-card ring-1 ring-black/5 transition-colors hover:bg-ink hover:text-white disabled:opacity-60">
+          {tab === 'search' && res && jobs.length > 0 && page < 5 && res.jobs.length >= 20 && (
+            <button type="button" disabled={loading} onClick={() => void run({ page: page + 1, append: true })} className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-white text-[14.5px] font-bold shadow-card ring-1 ring-black/5 transition-colors hover:bg-ink hover:text-white disabled:opacity-60">
               {loading && <Loader2 size={16} className="animate-spin" />} {m.more}
             </button>
-          </div>
-        )}
-        {res && <p className="mt-8 text-center text-[12.5px] text-mute">{res.providers.filter((p) => p.ok && p.count > 0).map((p) => p.provider).join(' · ')}</p>}
-      </section>
+          )}
+          {tab === 'search' && res && <p className="mt-5 text-center text-[12px] text-mute">{res.providers.filter((p) => p.ok && p.count > 0).map((p) => p.provider).join(' · ')}</p>}
+        </div>
 
-      <JobDrawer job={open} onClose={() => setOpen(null)} saved={open ? saved.has(open.id) : false} onSave={() => open && void save(open)} />
+        <div className="sticky top-6 hidden h-[calc(100vh-3rem)] lg:block">
+          <div className="flex h-full flex-col overflow-hidden rounded-3xl bg-white shadow-card ring-1 ring-black/5">
+            {current ? (
+              <JobDetail key={current.id} job={current} extra={extra} saved={saved.has(current.id)} onSave={() => void save(current)} />
+            ) : listLoading ? (
+              <div className="space-y-4 p-8"><div className="size-14 animate-pulse rounded-2xl bg-cloud" /><div className="h-6 w-2/3 animate-pulse rounded bg-cloud" /><div className="h-4 w-1/2 animate-pulse rounded bg-cloud" /></div>
+            ) : (
+              <p className="m-auto max-w-xs text-center font-body text-[15px] text-mute">{m.pickOne}</p>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <JobSheet job={sheet ? current : null} extra={extra} onClose={() => setSheet(false)} saved={current ? saved.has(current.id) : false} onSave={() => current && void save(current)} />
     </div>
   );
 }
@@ -281,17 +305,6 @@ function tailorJob(job: RankedJob, href: string) {
   window.location.assign(href);
 }
 
-function SectionTitle({ rule, title, text }: { rule: string; title: string; text?: string }) {
-  return (
-    <div className="mb-7 flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <motion.span className={cn('block h-1.5 w-12 origin-left rounded-full', rule)} initial={{ scaleX: 0 }} whileInView={{ scaleX: 1 }} viewport={{ once: true }} transition={{ duration: 0.7, ease: EASE }} />
-        <h2 className="mt-5 text-[clamp(1.8rem,3.2vw,2.6rem)] font-bold leading-[1.02] tracking-[-0.035em]">{title}</h2>
-      </div>
-      {text && <p className="max-w-md font-body text-[14.5px] text-mute">{text}</p>}
-    </div>
-  );
-}
 
 function SearchField({ label, value, onChange, placeholder, icon }: { label: string; value: string; onChange: (v: string) => void; placeholder: string; icon: React.ReactNode }) {
   return (
@@ -368,177 +381,7 @@ function Hl({ children, delay }: { children: React.ReactNode; delay: number }) {
 /** Title words too general to be worth highlighting on their own. */
 const GENERIC_TITLE_WORDS = new Set(['manager', 'senior', 'junior', 'lead', 'head', 'specialist', 'assistant', 'associate', 'director', 'officer', 'responsabile', 'addetto', 'addetta', 'with', 'and', 'for']);
 
-const excerpt = (s: string, n: number) => {
-  const t = s.replace(/\s+/g, ' ').trim().replace(/^[.…\s]+/, '');
-  return t.length <= n ? t : `${t.slice(0, t.lastIndexOf(' ', n))}…`;
-};
 
-/* ── for you ─────────────────────────────────────────────────────── */
-
-function BestMatch({ j, extra, onOpen, onTailor }: { j: RankedJob; extra: string[]; onOpen: () => void; onTailor: () => void }) {
-  const m = useT(jobsMessages);
-  const locale = useLocale();
-  const salary = salaryText(j, locale);
-  const have = j.match?.matchedSkills ?? [];
-  const miss = j.match?.missingSkills ?? [];
-  return (
-    <motion.div initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.7, ease: EASE }} className="grid grid-cols-1 gap-5 lg:grid-cols-[1.3fr_1fr]">
-      <div className="flex flex-col rounded-3xl bg-white p-6 shadow-card ring-1 ring-black/5 sm:p-8">
-        <div className="flex items-start gap-4">
-          <Logo j={j} size={56} />
-          <div className="min-w-0">
-            <p className="text-[13px] font-medium text-mute">{m.bestTitle}</p>
-            <h3 className="mt-1 text-[clamp(1.4rem,2.4vw,1.9rem)] font-bold leading-[1.1] tracking-[-0.03em]">{j.title}</h3>
-            <p className="mt-1.5 text-[14.5px] text-ink-2"><span className="font-bold text-ink">{j.company || m.hidden}</span> · {j.location}</p>
-          </div>
-        </div>
-        <p className="mt-6 font-body text-[14.5px] leading-7 text-ink-2"><Highlighted text={excerpt(j.description, 420)} words={[...have, ...extra]} animated /></p>
-        <p className="mt-3 text-[12.5px] text-mute">{m.bestText}</p>
-        <div className="mt-auto flex flex-wrap items-center gap-3 pt-7">
-          <button type="button" onClick={onOpen} className="group inline-flex h-12 items-center gap-2 rounded-full bg-cobalt px-6 text-[14.5px] font-bold text-white transition-colors hover:bg-cobalt-deep">
-            {m.open} <ArrowRight size={16} className="transition-transform group-hover:translate-x-0.5" />
-          </button>
-          <button type="button" onClick={onTailor} className="inline-flex h-12 items-center rounded-full px-5 text-[14.5px] font-bold ring-1 ring-line transition-colors hover:bg-ink hover:text-white hover:ring-ink">{m.tailor}</button>
-          {salary && <span className="ml-auto text-[15px] font-bold tabular-nums">{salary}</span>}
-        </div>
-      </div>
-      <div className="flex flex-col gap-5">
-        <div className="flex flex-1 flex-col justify-between rounded-3xl bg-ink p-6 text-white shadow-lift sm:p-8">
-          <p className="text-[13px] text-white/60">{m.match}</p>
-          <div className="mt-2"><Score value={j.match?.score ?? 0} dark size="xl" /></div>
-          {j.match?.reasons[0] && <p className="mt-5 font-body text-[14px] text-white/70">{j.match.reasons.slice(0, 2).join('. ')}.</p>}
-        </div>
-        {(have.length > 0 || miss.length > 0) && (
-          <div className="rounded-3xl bg-white p-6 shadow-card ring-1 ring-black/5 sm:p-7">
-            <p className="text-[13px] font-medium text-mute">{m.youHave}</p>
-            <motion.ul initial="h" whileInView="s" viewport={{ once: true }} variants={{ s: { transition: { staggerChildren: 0.06, delayChildren: 0.5 } } }} className="mt-3 flex flex-wrap gap-2">
-              {have.slice(0, 8).map((k) => (
-                <motion.li key={k} variants={{ h: { opacity: 0, scale: 0.85 }, s: { opacity: 1, scale: 1 } }} className="inline-flex items-center gap-1.5 rounded-full bg-teal-soft px-3 py-1.5 text-[13px] font-bold text-teal-deep"><Check size={13} strokeWidth={3} />{k}</motion.li>
-              ))}
-              {miss.slice(0, 5).map((k) => (
-                <motion.li key={k} variants={{ h: { opacity: 0, scale: 0.85 }, s: { opacity: 1, scale: 1 } }} className="rounded-full bg-cloud px-3 py-1.5 text-[13px] font-bold text-mute">{k}</motion.li>
-              ))}
-            </motion.ul>
-          </div>
-        )}
-      </div>
-    </motion.div>
-  );
-}
-
-function PickCard({ j, i, onOpen }: { j: RankedJob; i: number; onOpen: () => void }) {
-  const m = useT(jobsMessages);
-  const locale = useLocale();
-  return (
-    <motion.button
-      type="button" onClick={onOpen}
-      initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.6, ease: EASE, delay: 0.06 * i }}
-      className="group flex h-full flex-col rounded-3xl bg-white p-6 text-left shadow-card ring-1 ring-black/5 transition-[box-shadow,transform] duration-500 ease-[var(--ease-out-expo)] hover:-translate-y-1 hover:shadow-lift"
-    >
-      <div className="flex items-start justify-between gap-3">
-        <Logo j={j} size={44} />
-        {j.match && <Score value={j.match.score} />}
-      </div>
-      <p className="mt-5 line-clamp-2 text-[17px] font-bold leading-snug tracking-[-0.01em]">{j.title}</p>
-      <p className="mt-1 truncate text-[13.5px] text-mute">{j.company || m.hidden} · {j.location}</p>
-      <div className="mt-auto flex items-center justify-between gap-3 pt-6">
-        <span className={cn('text-[13px] font-bold', fieldText(j.category))}>{m.cat[j.category]}</span>
-        <span className="text-[13.5px] font-bold tabular-nums">{salaryText(j, locale) ?? ''}</span>
-      </div>
-    </motion.button>
-  );
-}
-
-/** Jobs in demand, as the same white cards as the picks above. */
-function HotBand({ jobs, onOpen }: { jobs: RankedJob[]; onOpen: (j: RankedJob) => void }) {
-  const m = useT(jobsMessages);
-  const locale = useLocale();
-  return (
-    <section className="mt-20">
-      <SectionTitle rule="bg-coral" title={m.hot} text={m.hotText} />
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {jobs.slice(0, 6).map((j, i) => {
-          const days = daysSince(j.postedAt);
-          const salary = salaryText(j, locale);
-          return (
-            <motion.button
-              key={j.id} type="button" onClick={() => onOpen(j)}
-              initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.6, ease: EASE, delay: 0.06 * i }}
-              className="group flex h-full flex-col rounded-3xl bg-white p-6 text-left shadow-card ring-1 ring-black/5 transition-[box-shadow,transform] duration-500 ease-[var(--ease-out-expo)] hover:-translate-y-1 hover:shadow-lift"
-            >
-              <div className="flex items-center gap-3">
-                <Logo j={j} size={44} />
-                <p className="min-w-0 truncate text-[14px] font-bold">{j.company || m.hidden}</p>
-              </div>
-              <p className="mt-5 line-clamp-2 text-[17px] font-bold leading-snug tracking-[-0.01em] transition-colors group-hover:text-coral-deep">{j.title}</p>
-              <p className="mt-1 truncate text-[13.5px] text-mute">{j.location}{days !== null ? ` · ${m.ago(days)}` : ''}</p>
-              <p className={cn('mt-auto pt-6 text-[16px] tabular-nums', salary ? 'font-bold' : 'text-mute')}>{salary ?? m.salaryNa}</p>
-            </motion.button>
-          );
-        })}
-      </div>
-    </section>
-  );
-}
-
-/* ── results ─────────────────────────────────────────────────────── */
-
-function JobCard({ j, onOpen, saved, onSave }: { j: RankedJob; onOpen: () => void; saved: boolean; onSave: () => void }) {
-  const m = useT(jobsMessages);
-  const locale = useLocale();
-  const salary = salaryText(j, locale);
-  const days = daysSince(j.postedAt);
-  const facts = [m.modes[j.workMode], m.seniority[j.seniority], j.employmentType !== 'full-time' ? m.types[j.employmentType] : ''].filter(Boolean);
-  return (
-    <article className="group relative flex h-full flex-col rounded-3xl bg-white p-6 shadow-card ring-1 ring-black/5 transition-[box-shadow,transform] duration-500 ease-[var(--ease-out-expo)] hover:-translate-y-1 hover:shadow-lift">
-      <button type="button" onClick={onOpen} className="absolute inset-0 rounded-3xl" aria-label={j.title} />
-      <div className="pointer-events-none relative flex items-start gap-4">
-        <Logo j={j} />
-        <div className="min-w-0 flex-1">
-          <p className="text-[17.5px] font-bold leading-snug tracking-[-0.015em] transition-colors group-hover:text-cobalt">{j.title}</p>
-          <p className="mt-1 truncate text-[14px] text-ink-2"><span className="font-bold text-ink">{j.company || m.hidden}</span> · {j.location}</p>
-        </div>
-        {j.match && <Score value={j.match.score} />}
-      </div>
-      <p className="pointer-events-none relative mt-4 text-[13.5px] text-mute">
-        <span className={cn('font-bold', fieldText(j.category))}>{m.cat[j.category]}</span>
-        {facts.length ? ` · ${facts.join(' · ')}` : ''}{days !== null ? ` · ${m.ago(days)}` : ''}
-      </p>
-      {j.match?.reasons[0] && <p className="pointer-events-none relative mt-2 line-clamp-2 font-body text-[14px] text-ink-2">{j.match.reasons.slice(0, 2).join('. ')}.</p>}
-      <div className="relative mt-auto flex items-center justify-between gap-3 pt-5">
-        <span className={cn('pointer-events-none text-[15px] tabular-nums', salary ? 'font-bold' : 'text-mute')}>{salary ?? m.salaryNa}</span>
-        <button type="button" onClick={onSave} aria-label={saved ? m.saved : m.save} title={saved ? m.saved : m.save} className={cn('grid size-10 place-items-center rounded-full transition-colors', saved ? 'bg-cobalt text-white' : 'bg-cloud text-ink-2 hover:bg-ink hover:text-white')}>
-          {saved ? <BookmarkCheck size={17} /> : <Bookmark size={17} />}
-        </button>
-      </div>
-    </article>
-  );
-}
-
-function Pill({ on, onClick, count, children }: { on: boolean; onClick: () => void; count?: number; children: React.ReactNode }) {
-  return (
-    <button type="button" onClick={onClick} aria-pressed={on} className={cn('inline-flex h-11 flex-none items-center gap-2 rounded-full px-5 text-[14px] font-bold transition-colors', on ? 'bg-ink text-white' : 'bg-white text-ink-2 shadow-card ring-1 ring-black/5 hover:text-ink')}>
-      {children}{count !== undefined && <span className={cn('tabular-nums', on ? 'text-white/60' : 'text-mute')}>{count}</span>}
-    </button>
-  );
-}
-
-function ToggleGroup({ title, items }: { title: string; items: Array<{ key: string; label: string; on: boolean; n?: number; click: () => void }> }) {
-  const shown = items.filter((it) => it.n === undefined || it.n > 0 || it.on);
-  if (!shown.length) return null;
-  return (
-    <div>
-      <p className="text-[13px] font-bold text-mute">{title}</p>
-      <div className="mt-2.5 flex flex-wrap gap-1.5">
-        {shown.map((it) => (
-          <button key={it.key} type="button" onClick={it.click} aria-pressed={it.on} className={cn('rounded-full px-3.5 py-2 text-[13px] font-bold transition-colors', it.on ? 'bg-cobalt text-white' : 'bg-cloud text-ink-2 hover:bg-line')}>
-            {it.label}{it.n !== undefined && <span className={cn('ml-1.5 tabular-nums', it.on ? 'text-white/70' : 'text-mute')}>{it.n}</span>}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 const SALARY_STEPS = [30_000, 50_000, 75_000, 100_000, 150_000];
 const CURRENCY: Record<string, string> = { us: 'USD', ca: 'CAD', gb: 'GBP', ch: 'CHF', pl: 'PLN', au: 'AUD' };
@@ -559,9 +402,9 @@ function SalarySelect({ value, country, onChange, anyLabel }: { value: number | 
 
 function Skeletons({ label }: { label: string }) {
   return (
-    <div className="mt-6 grid grid-cols-1 gap-5 xl:grid-cols-2" aria-busy aria-label={label}>
+    <div className="space-y-3" aria-busy aria-label={label}>
       {[0, 1, 2, 3].map((i) => (
-        <div key={i} className="flex gap-4 rounded-3xl bg-white p-6 shadow-card">
+        <div key={i} className="flex gap-4 rounded-2xl bg-white p-5 shadow-card">
           <div className="size-12 animate-pulse rounded-2xl bg-cloud" />
           <div className="flex-1 space-y-3">
             <div className="h-4 w-2/3 animate-pulse rounded bg-cloud" />
@@ -574,12 +417,170 @@ function Skeletons({ label }: { label: string }) {
   );
 }
 
+
+/* ── filters ─────────────────────────────────────────────────────── */
+
+function FilterMenu({ label, count, children }: { label: string; count: number; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const down = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', down);
+    document.addEventListener('keydown', key);
+    return () => { document.removeEventListener('mousedown', down); document.removeEventListener('keydown', key); };
+  }, [open]);
+  return (
+    <div ref={ref} className="relative">
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className={cn('inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-[13.5px] font-bold transition-colors', count ? 'bg-ink text-white' : 'bg-white text-ink shadow-card ring-1 ring-black/5 hover:ring-black/20')}>
+        {label}{count > 0 && <span className="tabular-nums text-white/70">{count}</span>}
+        <ChevronDown size={15} className={cn('transition-transform', open && 'rotate-180')} />
+      </button>
+      <AnimatePresence>
+        {open && (
+          <motion.div initial={{ opacity: 0, y: -6, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6, scale: 0.98 }} transition={{ duration: 0.18 }} className="absolute left-0 top-12 z-30 max-h-80 min-w-[250px] origin-top-left overflow-y-auto rounded-2xl bg-white p-1.5 shadow-lift ring-1 ring-black/5">
+            {children}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function MenuOption({ on, label, n, radio, onClick }: { on: boolean; label: string; n?: number; radio?: boolean; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} aria-pressed={on} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[14px] transition-colors hover:bg-cloud">
+      <span className={cn('grid size-[18px] flex-none place-items-center transition-colors', radio ? 'rounded-full' : 'rounded-md', on ? 'bg-cobalt text-white' : 'ring-1 ring-inset ring-line')}>
+        {on && <Check size={12} strokeWidth={3.5} />}
+      </span>
+      <span className={cn('flex-1', on && 'font-bold')}>{label}</span>
+      {n !== undefined && <span className="tabular-nums text-mute">{n}</span>}
+    </button>
+  );
+}
+
+/* ── list ────────────────────────────────────────────────────────── */
+
+function Tag({ strong, children }: { strong?: boolean; children: React.ReactNode }) {
+  return <span className={cn('inline-flex items-center rounded-lg px-2.5 py-1 text-[12.5px] font-bold', strong ? 'bg-teal-soft text-teal-deep' : 'bg-cloud text-ink-2')}>{children}</span>;
+}
+
+function ListCard({ j, active, onOpen, saved, onSave }: { j: RankedJob; active: boolean; onOpen: () => void; saved: boolean; onSave: () => void }) {
+  const m = useT(jobsMessages);
+  const locale = useLocale();
+  const salary = salaryText(j, locale);
+  const days = daysSince(j.postedAt);
+  return (
+    <article className={cn('group relative rounded-2xl bg-white p-5 shadow-card transition-shadow', active ? 'ring-2 ring-cobalt' : 'ring-1 ring-black/5 hover:ring-black/15')}>
+      <button type="button" onClick={onOpen} className="absolute inset-0 rounded-2xl" aria-label={j.title} />
+      <div className="pointer-events-none relative flex gap-3.5 pr-10">
+        <Logo j={j} size={42} />
+        <div className="min-w-0">
+          <p className={cn('text-[16px] font-bold leading-snug tracking-[-0.01em] transition-colors', active ? 'text-cobalt' : 'group-hover:text-cobalt')}>{j.title}</p>
+          <p className="mt-0.5 truncate text-[13.5px] font-bold text-ink-2">{j.company || m.hidden}</p>
+          <p className="truncate text-[13.5px] text-mute">{j.location}</p>
+        </div>
+      </div>
+      <div className="pointer-events-none relative mt-3.5 flex flex-wrap gap-1.5">
+        {salary && <Tag strong>{salary}</Tag>}
+        <Tag>{m.modes[j.workMode]}</Tag>
+        <Tag>{m.types[j.employmentType]}</Tag>
+      </div>
+      <div className="pointer-events-none relative mt-3.5 flex items-center justify-between gap-3 text-[12.5px]">
+        <span className="text-mute">{days !== null ? m.ago(days) : ''}</span>
+        {j.match && <span className="text-mute"><span className="font-bold text-cobalt">{j.match.score}/100</span> {m.match.toLowerCase()}</span>}
+      </div>
+      <button type="button" onClick={onSave} aria-label={saved ? m.saved : m.save} title={saved ? m.saved : m.save} className={cn('absolute right-4 top-4 grid size-9 place-items-center rounded-full transition-colors', saved ? 'bg-cobalt text-white' : 'text-ink-2 hover:bg-cloud')}>
+        {saved ? <BookmarkCheck size={17} /> : <Bookmark size={17} />}
+      </button>
+    </article>
+  );
+}
+
 /* ── detail ──────────────────────────────────────────────────────── */
 
-function JobDrawer({ job, onClose, saved, onSave }: { job: RankedJob | null; onClose: () => void; saved: boolean; onSave: () => void }) {
+function JobDetail({ job, extra, saved, onSave, onClose }: { job: RankedJob; extra: string[]; saved: boolean; onSave: () => void; onClose?: () => void }) {
   const m = useT(jobsMessages);
   const locale = useLocale();
   const to = useHref();
+  const salary = salaryText(job, locale);
+  const days = daysSince(job.postedAt);
+  const facts: Array<[string, string]> = [
+    [m.categories, m.cat[job.category]],
+    [m.mode, m.modes[job.workMode]],
+    [m.level, m.seniority[job.seniority]],
+    [m.type, m.types[job.employmentType]],
+    [m.salaryShort, salary ?? m.salaryNa],
+    [m.posted, days !== null ? m.ago(days) : '—'],
+  ];
+  const words = [...(job.match?.matchedSkills ?? []), ...extra];
+  return (
+    <>
+      <div className="flex-none border-b border-line p-6 sm:p-7">
+        <div className="flex items-start justify-between gap-4">
+          <Logo j={job} size={52} />
+          {onClose && <button type="button" onClick={onClose} className="grid size-10 place-items-center rounded-full bg-cloud hover:bg-line" aria-label={m.close}><X size={18} /></button>}
+        </div>
+        <motion.h2 initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: EASE }} className="mt-4 text-[clamp(1.4rem,2.2vw,1.8rem)] font-bold leading-[1.12] tracking-[-0.03em]">{job.title}</motion.h2>
+        <p className="mt-1.5 text-[15px] text-ink-2"><span className="font-bold text-ink">{job.company || m.hidden}</span> · {job.location}</p>
+        <p className="mt-1 text-[15px] font-bold tabular-nums">{salary ?? <span className="font-normal text-mute">{m.salaryNa}</span>}<span className="font-normal text-mute"> · {m.types[job.employmentType]}</span></p>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <a href={job.url} target="_blank" rel="noopener noreferrer nofollow" className="group inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-cobalt px-6 text-[14.5px] sm:flex-none font-bold text-white transition-colors hover:bg-cobalt-deep">
+            {m.apply} <ArrowUpRight size={17} className="transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+          </a>
+          <button type="button" onClick={onSave} aria-label={saved ? m.saved : m.save} title={saved ? m.saved : m.save} className={cn('grid size-11 flex-none place-items-center sm:order-2 rounded-full transition-colors', saved ? 'bg-cobalt text-white' : 'ring-1 ring-line hover:bg-ink hover:text-white hover:ring-ink')}>
+            {saved ? <BookmarkCheck size={18} /> : <Bookmark size={18} />}
+          </button>
+          <button type="button" onClick={() => tailorJob(job, to('tailor'))} className="inline-flex h-11 basis-full items-center justify-center rounded-full px-5 text-[14px] font-bold ring-1 ring-line sm:order-1 sm:basis-auto transition-colors hover:bg-ink hover:text-white hover:ring-ink">{m.tailor}</button>
+        </div>
+      </div>
+
+      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.35, delay: 0.05 }} className="min-h-0 flex-1 space-y-8 overflow-y-auto overscroll-contain p-6 sm:p-7" data-lenis-prevent>
+        {job.match && (
+          <section className="rounded-3xl bg-ink p-6 text-white">
+            <div className="flex flex-wrap items-end gap-x-8 gap-y-5">
+              <div className="w-44 flex-none"><p className="text-[13px] text-white/60">{m.match}</p><div className="mt-1"><Score value={job.match.score} dark size="xl" /></div></div>
+              <ul className="min-w-[200px] flex-1 space-y-1.5">
+                {job.match.reasons.slice(0, 3).map((r, i) => <li key={i} className="flex items-start gap-2 text-[13.5px] text-white/80"><Check size={14} strokeWidth={3} className="mt-0.5 flex-none text-teal" /> {r}</li>)}
+              </ul>
+            </div>
+            {(job.match.matchedSkills.length > 0 || job.match.missingSkills.length > 0) && (
+              <ul className="mt-6 flex flex-wrap gap-2 border-t border-white/10 pt-5">
+                {job.match.matchedSkills.map((k, i) => <li key={`h${i}`} className="inline-flex items-center gap-1.5 rounded-full bg-teal px-3 py-1.5 text-[12.5px] font-bold text-ink"><Check size={12} strokeWidth={3} />{k}</li>)}
+                {job.match.missingSkills.map((k, i) => <li key={`m${i}`} className="rounded-full bg-white/10 px-3 py-1.5 text-[12.5px] font-bold text-white/70">{k}</li>)}
+              </ul>
+            )}
+            {job.match.missingSkills.length > 0 && <p className="mt-3 text-[12.5px] text-white/50">{m.missHint}</p>}
+          </section>
+        )}
+
+        <section>
+          <h3 className="text-[17px] font-bold tracking-[-0.01em]">{m.details}</h3>
+          <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
+            {facts.map(([k, v]) => (
+              <div key={k}>
+                <dt className="text-[12px] text-mute">{k}</dt>
+                <dd className={cn('mt-0.5 text-[14.5px] font-bold tabular-nums', k === m.categories && fieldText(job.category))}>{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+
+        <section>
+          <h3 className="text-[17px] font-bold tracking-[-0.01em]">{m.description}</h3>
+          <div className="mt-3 space-y-3.5 font-body text-[15px] leading-[1.7] text-ink-2">
+            {job.description.split(/\n{2,}/).filter(Boolean).map((p, i) => <p key={i} className="whitespace-pre-line"><Highlighted text={p} words={words} /></p>)}
+          </div>
+          <p className="mt-5 text-[12.5px] text-mute">{m.via(job.sources.join(', '))}</p>
+        </section>
+      </motion.div>
+    </>
+  );
+}
+
+/** Small screens: the same detail, as a sheet over the list. */
+function JobSheet({ job, extra, onClose, saved, onSave }: { job: RankedJob | null; extra: string[]; onClose: () => void; saved: boolean; onSave: () => void }) {
   const reduce = useReducedMotion();
   useEffect(() => {
     if (!job) return;
@@ -587,92 +588,18 @@ function JobDrawer({ job, onClose, saved, onSave }: { job: RankedJob | null; onC
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
   }, [job, onClose]);
-
-  const days = job ? daysSince(job.postedAt) : null;
-  const facts: Array<[string, string]> = job ? [
-    [m.categories, m.cat[job.category]],
-    [m.mode, m.modes[job.workMode]],
-    [m.level, m.seniority[job.seniority]],
-    [m.type, m.types[job.employmentType]],
-    [m.salary, salaryText(job, locale) ?? m.salaryNa],
-    [m.posted, days !== null ? m.ago(days) : '—'],
-  ] : [];
-
   return (
     <AnimatePresence>
       {job && (
-        <motion.div className="fixed inset-0 z-50 flex justify-end bg-ink/30 backdrop-blur-[2px]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
+        <motion.div className="fixed inset-0 z-50 flex justify-end bg-ink/30 backdrop-blur-[2px] lg:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
           <motion.aside
             role="dialog" aria-modal aria-label={job.title}
             initial={reduce ? { opacity: 0 } : { x: '100%' }} animate={reduce ? { opacity: 1 } : { x: 0 }} exit={reduce ? { opacity: 0 } : { x: '100%' }}
             transition={{ type: 'spring', stiffness: 280, damping: 34 }}
             onClick={(e) => e.stopPropagation()}
-            className="flex h-full w-full max-w-[640px] flex-col bg-cloud"
+            className="flex h-full w-full max-w-[640px] flex-col bg-white"
           >
-            <div className="flex-none bg-ink px-6 pb-7 pt-6 text-white sm:px-9">
-              <div className="flex items-start justify-between gap-4">
-                <Logo j={job} size={56} dark />
-                <button type="button" onClick={onClose} className="grid size-10 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20" aria-label={m.close}><X size={18} /></button>
-              </div>
-              <h2 className="mt-5 text-[clamp(1.6rem,3vw,2.1rem)] font-bold leading-[1.08] tracking-[-0.03em]">{job.title}</h2>
-              <p className="mt-2 flex flex-wrap items-center gap-x-2 text-[15px] text-white/70">
-                <span className="font-bold text-white">{job.company || m.hidden}</span>
-                {job.location && <span className="inline-flex items-center gap-1"><MapPin size={14} /> {job.location}</span>}
-              </p>
-              {job.match && (
-                <div className="mt-6 flex items-end gap-6">
-                  <div className="w-44 flex-none"><p className="text-[13px] text-white/60">{m.match}</p><div className="mt-1"><Score value={job.match.score} dark size="xl" /></div></div>
-                  <ul className="min-w-0 flex-1 space-y-1">
-                    {job.match.reasons.slice(0, 3).map((r) => <li key={r} className="flex items-start gap-2 text-[13.5px] text-white/75"><Check size={14} strokeWidth={3} className="mt-0.5 flex-none text-teal" /> {r}</li>)}
-                  </ul>
-                </div>
-              )}
-            </div>
-
-            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 sm:p-6" data-lenis-prevent>
-              <motion.dl initial="h" animate="s" variants={{ s: { transition: { staggerChildren: 0.04, delayChildren: 0.15 } } }} className="grid grid-cols-2 gap-x-6 gap-y-4 rounded-3xl bg-white p-6 shadow-card sm:grid-cols-3">
-                {facts.map(([k, v]) => (
-                  <motion.div key={k} variants={{ h: { opacity: 0, y: 8 }, s: { opacity: 1, y: 0, transition: { duration: 0.4, ease: EASE } } }}>
-                    <dt className="text-[12px] text-mute">{k}</dt>
-                    <dd className={cn('mt-0.5 text-[14.5px] font-bold tabular-nums', k === m.categories && fieldText(job.category))}>{v}</dd>
-                  </motion.div>
-                ))}
-              </motion.dl>
-
-              {job.match && (job.match.matchedSkills.length > 0 || job.match.missingSkills.length > 0) && (
-                <div className="rounded-3xl bg-white p-6 shadow-card">
-                  {job.match.matchedSkills.length > 0 && <>
-                    <p className="text-[13px] font-medium text-mute">{m.youHave}</p>
-                    <ul className="mt-3 flex flex-wrap gap-2">{job.match.matchedSkills.map((k) => <li key={k} className="inline-flex items-center gap-1.5 rounded-full bg-teal-soft px-3 py-1.5 text-[13px] font-bold text-teal-deep"><Check size={13} strokeWidth={3} />{k}</li>)}</ul>
-                  </>}
-                  {job.match.missingSkills.length > 0 && <>
-                    <p className={cn('text-[13px] font-medium text-mute', job.match.matchedSkills.length > 0 && 'mt-5')}>{m.youMiss}</p>
-                    <ul className="mt-3 flex flex-wrap gap-2">{job.match.missingSkills.map((k) => <li key={k} className="rounded-full bg-cloud px-3 py-1.5 text-[13px] font-bold text-ink-2">{k}</li>)}</ul>
-                    <p className="mt-3 text-[12.5px] text-mute">{m.missHint}</p>
-                  </>}
-                </div>
-              )}
-
-              <div className="rounded-3xl bg-white p-6 shadow-card sm:p-7">
-                <p className="text-[13px] font-medium text-mute">{m.description}</p>
-                <div className="mt-3 space-y-3.5 font-body text-[15px] leading-[1.7] text-ink-2">
-                  {job.description.split(/\n{2,}/).filter(Boolean).map((p, i) => <p key={i} className="whitespace-pre-line"><Highlighted text={p} words={job.match?.matchedSkills ?? []} /></p>)}
-                </div>
-                <p className="mt-5 text-[12.5px] text-mute">{m.via(job.sources.join(', '))}</p>
-              </div>
-            </div>
-
-            <div className="flex flex-none gap-2 border-t border-line bg-white p-4 sm:px-6">
-              <a href={job.url} target="_blank" rel="noopener noreferrer nofollow" className="group inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-cobalt px-6 text-[14.5px] font-bold text-white transition-colors hover:bg-cobalt-deep">
-                {m.apply} <ArrowUpRight size={17} className="transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-              </a>
-              <button type="button" onClick={() => tailorJob(job, to('tailor'))} className="inline-flex h-12 flex-[1.35] items-center justify-center whitespace-nowrap rounded-full px-5 text-[14px] font-bold ring-1 ring-line transition-colors hover:bg-ink hover:text-white hover:ring-ink">
-                {m.tailor}
-              </button>
-              <button type="button" onClick={onSave} aria-label={saved ? m.saved : m.save} title={saved ? m.saved : m.save} className={cn('grid size-12 flex-none place-items-center rounded-full transition-colors', saved ? 'bg-cobalt text-white' : 'bg-cloud hover:bg-ink hover:text-white')}>
-                {saved ? <BookmarkCheck size={18} /> : <Bookmark size={18} />}
-              </button>
-            </div>
+            <JobDetail job={job} extra={extra} saved={saved} onSave={onSave} onClose={onClose} />
           </motion.aside>
         </motion.div>
       )}
