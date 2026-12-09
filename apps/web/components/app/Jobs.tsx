@@ -191,7 +191,7 @@ export function Jobs({ initialCountry, apiBase = '/api/jobs' }: { initialCountry
           <SectionTitle rule="bg-teal" title={m.forYou} text={m.forYouFrom(forYou.titles.join(', '))} />
           <BestMatch j={best[0]!} extra={[...forYou.titles, ...forYou.skills, ...forYou.titles.flatMap((t) => t.split(/\s+/)).filter((w) => w.length > 3 && !GENERIC_TITLE_WORDS.has(w.toLowerCase()))]} onOpen={() => setOpen(best[0]!)} onTailor={() => tailorJob(best[0]!, to('tailor'))} />
           {best.length > 1 && (
-            <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {best.slice(1, 7).map((j, i) => <PickCard key={j.id} j={j} i={i} onOpen={() => setOpen(j)} />)}
             </div>
           )}
@@ -249,7 +249,7 @@ export function Jobs({ initialCountry, apiBase = '/api/jobs' }: { initialCountry
         {error && <p className="mt-6 rounded-2xl bg-coral-soft px-5 py-4 text-[14px] font-medium text-coral-deep">{error}</p>}
         {!loading && !error && res && !jobs.length && <p className="mt-6 rounded-3xl bg-white px-6 py-14 text-center font-body text-[15px] text-mute shadow-card">{m.none}</p>}
 
-        <ul className={cn('mt-6 grid gap-5 transition-opacity xl:grid-cols-2', loading && jobs.length > 0 && 'opacity-50')}>
+        <ul className={cn('mt-6 grid grid-cols-1 gap-5 transition-opacity xl:grid-cols-2', loading && jobs.length > 0 && 'opacity-50')}>
           {jobs.map((j, i) => (
             <motion.li key={j.id} initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-40px' }} transition={{ duration: 0.6, ease: EASE, delay: (i % 2) * 0.08 }}>
               <JobCard j={j} onOpen={() => setOpen(j)} saved={saved.has(j.id)} onSave={() => void save(j)} />
@@ -382,7 +382,7 @@ function BestMatch({ j, extra, onOpen, onTailor }: { j: RankedJob; extra: string
   const have = j.match?.matchedSkills ?? [];
   const miss = j.match?.missingSkills ?? [];
   return (
-    <motion.div initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.7, ease: EASE }} className="grid gap-5 lg:grid-cols-[1.3fr_1fr]">
+    <motion.div initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.7, ease: EASE }} className="grid grid-cols-1 gap-5 lg:grid-cols-[1.3fr_1fr]">
       <div className="flex flex-col rounded-3xl bg-white p-6 shadow-card ring-1 ring-black/5 sm:p-8">
         <div className="flex items-start gap-4">
           <Logo j={j} size={56} />
@@ -449,34 +449,34 @@ function PickCard({ j, i, onOpen }: { j: RankedJob; i: number; onOpen: () => voi
   );
 }
 
-/** Jobs in demand: one card, each row with a coral bar for how in demand it is. */
+/** Jobs in demand, as the same white cards as the picks above. */
 function HotBand({ jobs, onOpen }: { jobs: RankedJob[]; onOpen: (j: RankedJob) => void }) {
   const m = useT(jobsMessages);
   const locale = useLocale();
   return (
     <section className="mt-20">
       <SectionTitle rule="bg-coral" title={m.hot} text={m.hotText} />
-      <motion.ul initial="h" whileInView="s" viewport={{ once: true, margin: '-60px' }} variants={{ s: { transition: { staggerChildren: 0.07 } } }} className="divide-y divide-line overflow-hidden rounded-3xl bg-white shadow-card ring-1 ring-black/5">
-        {jobs.slice(0, 6).map((j) => {
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        {jobs.slice(0, 6).map((j, i) => {
           const days = daysSince(j.postedAt);
+          const salary = salaryText(j, locale);
           return (
-            <motion.li key={j.id} variants={{ h: { opacity: 0, x: -16 }, s: { opacity: 1, x: 0, transition: { duration: 0.5, ease: EASE } } }}>
-              <button type="button" onClick={() => onOpen(j)} className="group grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 px-5 py-4 text-left transition-colors hover:bg-cloud/70 sm:grid-cols-[auto_minmax(0,1.6fr)_minmax(0,1fr)_140px_auto] sm:px-7">
-                <Logo j={j} size={40} />
-                <span className="min-w-0">
-                  <span className="block truncate text-[15.5px] font-bold transition-colors group-hover:text-coral-deep">{j.title}</span>
-                  <span className="block truncate text-[13px] text-mute">{j.company || m.hidden} · {j.location}</span>
-                </span>
-                <span className="hidden text-[13px] text-mute sm:block">{days !== null ? m.ago(days) : ''} · {m.sources(j.sources.length)}</span>
-                <span aria-hidden className="hidden h-2 overflow-hidden rounded-full bg-coral-soft sm:block">
-                  <motion.span className="block h-full rounded-full bg-coral" initial={{ width: 0 }} whileInView={{ width: `${Math.max(8, Math.min(100, j.hot))}%` }} viewport={{ once: true }} transition={{ duration: 1, ease: EASE, delay: 0.2 }} />
-                </span>
-                <span className="whitespace-nowrap text-right text-[14.5px] font-bold tabular-nums">{salaryText(j, locale) ?? ''}</span>
-              </button>
-            </motion.li>
+            <motion.button
+              key={j.id} type="button" onClick={() => onOpen(j)}
+              initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.6, ease: EASE, delay: 0.06 * i }}
+              className="group flex h-full flex-col rounded-3xl bg-white p-6 text-left shadow-card ring-1 ring-black/5 transition-[box-shadow,transform] duration-500 ease-[var(--ease-out-expo)] hover:-translate-y-1 hover:shadow-lift"
+            >
+              <div className="flex items-center gap-3">
+                <Logo j={j} size={44} />
+                <p className="min-w-0 truncate text-[14px] font-bold">{j.company || m.hidden}</p>
+              </div>
+              <p className="mt-5 line-clamp-2 text-[17px] font-bold leading-snug tracking-[-0.01em] transition-colors group-hover:text-coral-deep">{j.title}</p>
+              <p className="mt-1 truncate text-[13.5px] text-mute">{j.location}{days !== null ? ` · ${m.ago(days)}` : ''}</p>
+              <p className={cn('mt-auto pt-6 text-[16px] tabular-nums', salary ? 'font-bold' : 'text-mute')}>{salary ?? m.salaryNa}</p>
+            </motion.button>
           );
         })}
-      </motion.ul>
+      </div>
     </section>
   );
 }
@@ -559,7 +559,7 @@ function SalarySelect({ value, country, onChange, anyLabel }: { value: number | 
 
 function Skeletons({ label }: { label: string }) {
   return (
-    <div className="mt-6 grid gap-5 xl:grid-cols-2" aria-busy aria-label={label}>
+    <div className="mt-6 grid grid-cols-1 gap-5 xl:grid-cols-2" aria-busy aria-label={label}>
       {[0, 1, 2, 3].map((i) => (
         <div key={i} className="flex gap-4 rounded-3xl bg-white p-6 shadow-card">
           <div className="size-12 animate-pulse rounded-2xl bg-cloud" />
