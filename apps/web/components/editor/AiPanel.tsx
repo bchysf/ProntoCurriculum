@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowUp, Check, CircleDashed, Loader2, RotateCcw, Target, Wand2, X } from 'lucide-react';
+import { ArrowUp, Check, Loader2, RotateCcw, Target, X } from 'lucide-react';
 import type { CvLang, ResumeData } from '@/lib/resume/schema';
 import { applyOps, type Applied, type Op } from '@/lib/resume/assistantOps';
 import { criteriaFor, sectionScore, sectionTargets, targetKey, type Criterion, type SectionTarget } from '@/lib/resume/criteria';
@@ -175,7 +175,7 @@ function Chat({ docId, doc, update, translate, say }: Props) {
         {busy && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex items-center gap-3 text-[13px] font-bold text-mute">
             <span className="flex gap-1">
-              {[0, 1, 2].map((d) => <motion.span key={d} className="size-1.5 rounded-full bg-cobalt" animate={{ y: [0, -5, 0], opacity: [0.4, 1, 0.4] }} transition={{ duration: 0.9, repeat: Infinity, delay: d * 0.15 }} />)}
+              {[0, 1, 2].map((d) => <motion.span key={d} className="size-1.5 rounded-full bg-mute" animate={{ y: [0, -5, 0], opacity: [0.4, 1, 0.4] }} transition={{ duration: 0.9, repeat: Infinity, delay: d * 0.15 }} />)}
             </span>
             {busy === 'translating' ? m.chat.translating : m.chat.thinking}
           </motion.div>
@@ -272,7 +272,7 @@ function Sections({ docId, doc, update, say }: Props) {
         </label>
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="button" disabled={!!all} onClick={() => void runAll()} className="inline-flex h-11 items-center gap-2 rounded-full bg-cobalt px-5 text-[14px] font-bold text-white transition hover:bg-cobalt-deep disabled:opacity-80">
-            {all ? <Loader2 size={16} className="animate-spin" /> : <Wand2 size={16} />}
+            {all && <Loader2 size={16} className="animate-spin" />}
             {all ? m.sections.running(Math.min(all.done + 1, all.total), all.total) : m.sections.all}
           </button>
           {pending.length > 0 && (
@@ -325,7 +325,7 @@ function SectionCard({ t, index, data, run, onRun, onApply, onDiscard }: {
         <ScorePill value={score} improved={!!after && sectionScore(after) > sectionScore(before)} />
       </div>
 
-      <ul className="mt-3 flex flex-wrap gap-1.5">
+      <ul className="mt-3 grid gap-x-5 gap-y-1.5 sm:grid-cols-2">
         {(after ?? before).map((c) => <CritChip key={c.id} c={c} label={m.crit[c.id]} youFix={m.sections.youFix} />)}
       </ul>
 
@@ -334,7 +334,7 @@ function SectionCard({ t, index, data, run, onRun, onApply, onDiscard }: {
           <motion.div key="busy" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
             <div className="mt-4 space-y-2">
               {[92, 78, 85].map((w, i) => (
-                <motion.div key={i} className="h-3 rounded-full bg-gradient-to-r from-cloud via-cobalt-soft to-cloud bg-[length:200%_100%]" style={{ width: `${w}%` }} animate={{ backgroundPosition: ['100% 0', '-100% 0'] }} transition={{ duration: 1.4, repeat: Infinity, ease: 'linear', delay: i * 0.1 }} />
+                <div key={i} className="h-3 animate-pulse rounded bg-line/70" style={{ width: `${w}%` }} />
               ))}
             </div>
           </motion.div>
@@ -364,7 +364,7 @@ function SectionCard({ t, index, data, run, onRun, onApply, onDiscard }: {
           </>
         ) : (
           <button type="button" onClick={onRun} disabled={run?.state === 'busy' || (empty && t.kind !== 'title' && t.kind !== 'summary' && t.kind !== 'skills')} className="inline-flex h-10 items-center gap-1.5 rounded-full bg-cloud px-4 text-[13.5px] font-bold text-ink transition hover:bg-cobalt-soft hover:text-cobalt-deep disabled:opacity-50">
-            {run?.state === 'busy' ? <Loader2 size={15} className="animate-spin" /> : <Wand2 size={15} />} {empty ? m.sections.empty : m.sections.one}
+            {run?.state === 'busy' && <Loader2 size={15} className="animate-spin" />} {empty ? m.sections.empty : m.sections.one}
           </button>
         )}
       </div>
@@ -373,12 +373,11 @@ function SectionCard({ t, index, data, run, onRun, onApply, onDiscard }: {
 }
 
 function CritChip({ c, label, youFix }: { c: Criterion; label: string; youFix: string }) {
-  const tone = c.ok ? 'bg-teal-soft text-teal-deep' : c.fix === 'you' ? 'bg-saffron-soft text-saffron-deep' : 'bg-coral-soft text-coral-deep';
   return (
-    <motion.li layout className={cn('inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-bold', tone)} title={!c.ok && c.fix === 'you' ? youFix : undefined}>
-      {c.ok ? <Check size={12} strokeWidth={3} /> : <CircleDashed size={12} strokeWidth={2.5} />}
-      {label}{!c.ok && c.fix === 'you' ? <span className="font-medium opacity-80"> · {youFix}</span> : null}
-    </motion.li>
+    <li className={cn('flex items-start gap-2 text-[13px]', c.ok ? 'text-mute' : 'text-ink')} title={!c.ok && c.fix === 'you' ? youFix : undefined}>
+      {c.ok ? <Check size={14} strokeWidth={2.5} className="mt-px flex-none text-mute" /> : <span className="mt-[5px] size-[7px] flex-none rounded-full border-[1.5px] border-ink" />}
+      <span className={cn(c.ok ? '' : 'font-bold')}>{label}{!c.ok && c.fix === 'you' ? <span className="font-medium text-mute"> · {youFix}</span> : null}</span>
+    </li>
   );
 }
 
@@ -391,25 +390,17 @@ function TextBox({ label, text, muted }: { label: string; text: string; muted?: 
   );
 }
 
-function ScorePill({ value, improved }: { value: number; improved: boolean }) {
-  const tone = value >= 85 ? 'bg-teal-soft text-teal-deep' : value >= 60 ? 'bg-saffron-soft text-saffron-deep' : 'bg-coral-soft text-coral-deep';
-  return (
-    <motion.span key={value} initial={{ scale: improved ? 1.25 : 1 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 400, damping: 14 }} className={cn('flex-none rounded-full px-2.5 py-1 text-[12.5px] font-black tabular-nums', tone)}>
-      {value}%
-    </motion.span>
-  );
+function ScorePill({ value }: { value: number; improved?: boolean }) {
+  return <span className="flex-none text-[14px] font-bold tabular-nums text-ink">{value}<span className="text-mute">%</span></span>;
 }
 
 function Ring({ value }: { value: number }) {
-  const r = 26, c = 2 * Math.PI * r;
-  const color = value >= 85 ? 'var(--color-teal)' : value >= 60 ? 'var(--color-saffron)' : 'var(--color-coral)';
   return (
-    <div className="relative grid size-16 flex-none place-items-center">
-      <svg viewBox="0 0 64 64" className="absolute inset-0 -rotate-90">
-        <circle cx="32" cy="32" r={r} fill="none" stroke="var(--color-cloud)" strokeWidth="6" />
-        <motion.circle cx="32" cy="32" r={r} fill="none" stroke={color} strokeWidth="6" strokeLinecap="round" strokeDasharray={c} initial={{ strokeDashoffset: c }} animate={{ strokeDashoffset: c * (1 - value / 100) }} transition={{ duration: 1, ease: EASE }} />
-      </svg>
-      <span className="text-[15px] font-black tabular-nums">{value}</span>
+    <div className="w-24 flex-none">
+      <p className="text-[34px] font-bold leading-none tracking-[-0.03em] tabular-nums">{value}<span className="text-[16px] text-mute">%</span></p>
+      <div className="mt-2 h-[3px] overflow-hidden rounded-full bg-line">
+        <motion.div className="h-full bg-ink" initial={{ width: 0 }} animate={{ width: value + '%' }} transition={{ duration: 0.9, ease: EASE }} />
+      </div>
     </div>
   );
 }
