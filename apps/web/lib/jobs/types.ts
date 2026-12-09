@@ -55,7 +55,7 @@ export type Job = Omit<RawJob, 'employmentType' | 'remote'> & {
   skills: string[]; // normalised skill names found in title + description
   annualSalary: { min: number | null; max: number | null; currency: string } | null;
   sources: string[]; // every board this posting was found on (after dedupe)
-  /** Set when a board only sends a snippet but can give the whole ad on request (Reed). */
+  /** Set when a board sends little or no ad text but gives the whole ad on request (Reed, SmartRecruiters). */
   fullTextId?: string;
 };
 
