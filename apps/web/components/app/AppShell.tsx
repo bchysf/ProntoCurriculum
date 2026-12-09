@@ -9,6 +9,7 @@ import { defineMessages, type RouteKey } from '@/lib/i18n';
 import { useHref, useLocale, useT } from '@/lib/i18n/client';
 import { LanguageSwitch } from '@/components/site/LanguageSwitch';
 import { cn } from '@/lib/cn';
+import { isUnlimited } from '@/lib/billing/limits';
 
 const messages = defineMessages(
   {
@@ -20,6 +21,8 @@ const messages = defineMessages(
     credits: 'Download disponibili',
     creditsSome: 'Ogni CV sbloccato resta tuo.',
     creditsNone: 'Sblocca un CV da 1,99 €.',
+    unlimited: 'Illimitati',
+    unlimitedText: 'Scarichi tutti i CV che vuoi.',
     you: 'Il tuo account',
     signOut: 'Esci',
   },
@@ -32,6 +35,8 @@ const messages = defineMessages(
     credits: 'Downloads available',
     creditsSome: 'Every CV you unlock stays yours.',
     creditsNone: 'Unlock a CV for €1.99.',
+    unlimited: 'Unlimited',
+    unlimitedText: 'Download as many CVs as you like.',
     you: 'Your account',
     signOut: 'Sign out',
   },
@@ -79,8 +84,8 @@ export function AppShell({ name, email, credits, children }: { name: string; ema
         <div className="mt-auto space-y-3">
           <Link href={to('pricing')} className="block rounded-2xl bg-saffron-soft p-4">
             <p className="text-[12.5px] font-bold text-saffron-deep">{m.credits}</p>
-            <p className="mt-1 text-3xl font-black tracking-tight">{credits}</p>
-            <p className="mt-1 text-[12.5px] text-ink-2">{credits > 0 ? m.creditsSome : m.creditsNone}</p>
+            <p className="mt-1 text-3xl font-black tracking-tight">{isUnlimited(credits) ? m.unlimited : credits}</p>
+            <p className="mt-1 text-[12.5px] text-ink-2">{isUnlimited(credits) ? m.unlimitedText : credits > 0 ? m.creditsSome : m.creditsNone}</p>
           </Link>
           <div className="px-2"><LanguageSwitch remember /></div>
           <div className="flex items-center gap-3 rounded-2xl px-2 py-2">

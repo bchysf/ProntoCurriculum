@@ -11,6 +11,7 @@ import { defineMessages, INTL } from '@/lib/i18n';
 import { useHref, useLocale, useT } from '@/lib/i18n/client';
 import { COUNTRY_CODES, countryName } from '@/lib/resume/conventions';
 import { cn } from '@/lib/cn';
+import { isUnlimited } from '@/lib/billing/limits';
 
 const messages = defineMessages(
   {
@@ -26,6 +27,8 @@ const messages = defineMessages(
     saveFailed: 'Salvataggio non riuscito.',
     credits: 'Crediti',
     creditsCount: (n: number) => (n === 1 ? 'Un credito disponibile.' : `${n} crediti disponibili.`),
+    unlimited: 'Illimitati',
+    unlimitedText: 'Il tuo account scarica tutti i CV senza consumare crediti.',
     creditsText: 'Ogni credito sblocca il download di un CV, in PDF e Word; le modifiche successive allo stesso CV non ne consumano altri.',
     buy: 'Acquista crediti',
     refTitle: (n: number) => `Invita un amico, ricevi ${n} crediti`,
@@ -65,6 +68,8 @@ const messages = defineMessages(
     saveFailed: 'Could not save.',
     credits: 'Credits',
     creditsCount: (n: number) => (n === 1 ? 'One credit available.' : `${n} credits available.`),
+    unlimited: 'Unlimited',
+    unlimitedText: 'Your account downloads every CV without using credits.',
     creditsText: 'Each credit unlocks the download of one CV, as PDF and Word; later edits to the same CV do not use another.',
     buy: 'Buy credits',
     refTitle: (n: number) => `Invite a friend, get ${n} credits`,
@@ -177,11 +182,11 @@ function CreditsCard({ m, credits }: { m: M; credits: number }) {
   return (
     <div className="relative overflow-hidden rounded-3xl bg-cobalt p-6 text-white shadow-card sm:p-7">
       <h2 className="text-xl font-bold tracking-[-0.02em]">{m.credits}</h2>
-      <motion.p initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35, duration: 0.7, ease: EASE }} className="mt-5 text-7xl font-black leading-none tracking-[-0.05em] tabular-nums">
-        {credits}
+      <motion.p initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35, duration: 0.7, ease: EASE }} className={cn('mt-5 font-black leading-none tracking-[-0.05em] tabular-nums', isUnlimited(credits) ? 'text-5xl' : 'text-7xl')}>
+        {isUnlimited(credits) ? m.unlimited : credits}
       </motion.p>
       <p className="mt-3 max-w-[16rem] font-body text-[14px] leading-relaxed text-white/75">
-        {m.creditsCount(credits)} {m.creditsText}
+        {isUnlimited(credits) ? m.unlimitedText : `${m.creditsCount(credits)} ${m.creditsText}`}
       </p>
       <Link href={to('pricing')} className="mt-6 inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-[14px] font-bold text-ink transition-colors hover:bg-saffron">{m.buy} <ArrowRight size={15} /></Link>
       <div aria-hidden className="pointer-events-none absolute -right-10 -top-10 size-40 rounded-full border-[18px] border-white/10" />
