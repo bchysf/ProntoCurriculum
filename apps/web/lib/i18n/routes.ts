@@ -20,6 +20,7 @@ export const ROUTES = {
   profile: { it: '/area-personale/profilo', en: '/en/dashboard/profile' },
   account: { it: '/area-personale/account', en: '/en/dashboard/account' },
   tailor: { it: '/area-personale/adatta', en: '/en/dashboard/tailor' },
+  jobs: { it: '/area-personale/lavoro', en: '/en/dashboard/jobs' },
   applications: { it: '/area-personale/candidature', en: '/en/dashboard/applications' },
   letters: { it: '/area-personale/lettere', en: '/en/dashboard/letters' },
   signOut: { it: '/auth/esci', en: '/auth/esci?lang=en' },

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { LayoutGroup, motion } from 'motion/react';
-import { FileText, KanbanSquare, LogOut, Mail, Plus, Settings, Target, UserRound } from 'lucide-react';
+import { Briefcase, FileText, KanbanSquare, LogOut, Mail, Plus, Settings, Target, UserRound } from 'lucide-react';
 import { Logo } from '@/components/ui/Logo';
 import { defineMessages, type RouteKey } from '@/lib/i18n';
 import { useHref, useLocale, useT } from '@/lib/i18n/client';
@@ -13,8 +13,8 @@ import { isUnlimited } from '@/lib/billing/limits';
 
 const messages = defineMessages(
   {
-    nav: { dashboard: 'Documenti', profile: 'Profilo', applications: 'Candidature', letters: 'Lettere', tailor: 'Adatta a un annuncio', account: 'Account' },
-    short: { tailor: 'Adatta' } as Partial<Record<RouteKey, string>>,
+    nav: { dashboard: 'Documenti', profile: 'Profilo', jobs: 'Offerte di lavoro', applications: 'Candidature', letters: 'Lettere', tailor: 'Adatta a un annuncio', account: 'Account' },
+    short: { tailor: 'Adatta', jobs: 'Lavoro' } as Partial<Record<RouteKey, string>>,
     area: 'Area personale',
     site: 'ProntoCurriculum, sito',
     newCv: 'Nuovo CV',
@@ -27,8 +27,8 @@ const messages = defineMessages(
     signOut: 'Esci',
   },
   {
-    nav: { dashboard: 'Documents', profile: 'Profile', applications: 'Applications', letters: 'Letters', tailor: 'Tailor to a job', account: 'Account' },
-    short: { tailor: 'Tailor' },
+    nav: { dashboard: 'Documents', profile: 'Profile', jobs: 'Jobs', applications: 'Applications', letters: 'Letters', tailor: 'Tailor to a job', account: 'Account' },
+    short: { tailor: 'Tailor', jobs: 'Jobs' },
     area: 'Dashboard',
     site: 'ProntoCurriculum, website',
     newCv: 'New CV',
@@ -45,13 +45,14 @@ const messages = defineMessages(
 const NAV = [
   { key: 'dashboard', icon: FileText },
   { key: 'profile', icon: UserRound },
+  { key: 'jobs', icon: Briefcase },
   { key: 'applications', icon: KanbanSquare },
   { key: 'letters', icon: Mail },
   { key: 'tailor', icon: Target },
   { key: 'account', icon: Settings },
 ] as const;
-// The phone bar has room for five: the account sits behind the avatar instead.
-const MOBILE = NAV.filter((n) => n.key !== 'account');
+// The phone bar has room for five: the account sits behind the avatar, letters stay a tap away in Documents.
+const MOBILE = NAV.filter((n) => n.key !== 'account' && n.key !== 'letters');
 
 export function AppShell({ name, email, credits, children }: { name: string; email: string; credits: number; children: React.ReactNode }) {
   const m = useT(messages);

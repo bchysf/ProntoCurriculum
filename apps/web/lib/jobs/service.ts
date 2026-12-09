@@ -1,0 +1,50 @@
+import 'server-only';
+import { searchJobs, facetsOf } from './search';
+import { applyFilters, rank, type Candidate } from './match';
+import { defaultCountry } from './candidate';
+import { parseQuery } from './query';
+import type { Job, JobCountry, RankedJob, SearchResponse } from './types';
+
+/* The two job queries behind the routes (and their dev twins). */
+
+type Ctx = { ip: string; userAgent: string };
+type Cand = { candidate: Candidate; country: JobCountry } | null;
+
+export async function runSearch(url: string, ctx: Ctx, cand: Cand): Promise<SearchResponse & { country: string }> {
+  const q = parseQuery(url);
+  const country = q.country ?? cand?.country ?? defaultCountry(q.locale);
+  const { jobs, providers } = await searchJobs({ q: q.q, where: q.where, country, page: q.page }, ctx);
+  const filtered = applyFilters(jobs, q.filters);
+  const sort = q.sort === 'match' && !cand ? 'hot' : q.sort;
+  return {
+    jobs: rank(filtered, cand?.candidate ?? null, q.locale, sort),
+    // Facets describe the whole result set, so each chip shows what it would leave.
+    facets: facetsOf(jobs),
+    total: filtered.length,
+    providers,
+    personalised: Boolean(cand),
+    country,
+  };
+}
+
+/* Searches built from the target role and recent titles, merged and scored:
+   the best matches, and the hottest jobs among the good ones. */
+export async function runForYou(url: string, ctx: Ctx, cand: NonNullable<Cand>) {
+  const q = parseQuery(url);
+  const country = q.country ?? cand.country;
+  const queries = cand.candidate.titles.slice(0, 2);
+  const results = await Promise.all(queries.map((title) => searchJobs({ q: title, where: '', country, page: 1 }, ctx).catch(() => ({ jobs: [] as Job[], providers: [] }))));
+  const byId = new Map<string, Job>();
+  for (const r of results) for (const j of r.jobs) if (!byId.has(j.id)) byId.set(j.id, j);
+  const ranked: RankedJob[] = rank([...byId.values()], { ...cand.candidate, country }, q.locale, 'match');
+  const good = ranked.filter((j) => (j.match?.score ?? 0) >= 45);
+  return {
+    country,
+    titles: queries,
+    skills: cand.candidate.skills.slice(0, 20),
+    best: good.slice(0, 12),
+    hot: [...good].sort((a, b) => b.hot - a.hot).slice(0, 8),
+  };
+}
+
+export const ctxOf = (req: Request, ip: string): Ctx => ({ ip, userAgent: req.headers.get('user-agent') ?? 'Mozilla/5.0' });

@@ -7,6 +7,8 @@ import { Profile } from '@/components/app/Profile';
 import { Account } from '@/components/app/Account';
 import { Kanban, type App } from '@/components/app/Kanban';
 import { Tailor, type TailorResume } from '@/components/app/Tailor';
+import { Jobs } from '@/components/app/Jobs';
+import { JOB_COUNTRIES, type JobCountry } from '@/lib/jobs/types';
 import { CoverLetters, type LetterItem, type ResumeOption } from '@/components/app/CoverLetters';
 import { LetterEditor, type Sender } from '@/components/app/LetterEditor';
 import { requireUser } from '@/lib/auth/session';
@@ -24,8 +26,8 @@ import { DOC_FONTS_HREF } from '@/templates/tokens';
    only pick the locale. */
 
 const TITLES = {
-  it: { area: 'Area personale', documents: 'Documenti', profile: 'Il tuo profilo', account: 'Account', tailor: 'Adatta a un annuncio', applications: 'Candidature', letters: 'Lettere di presentazione', letter: 'Lettera di presentazione' },
-  en: { area: 'Dashboard', documents: 'Documents', profile: 'Your profile', account: 'Account', tailor: 'Tailor to a job', applications: 'Applications', letters: 'Cover letters', letter: 'Cover letter' },
+  it: { area: 'Area personale', documents: 'Documenti', profile: 'Il tuo profilo', account: 'Account', tailor: 'Adatta a un annuncio', jobs: 'Offerte di lavoro', applications: 'Candidature', letters: 'Lettere di presentazione', letter: 'Lettera di presentazione' },
+  en: { area: 'Dashboard', documents: 'Documents', profile: 'Your profile', account: 'Account', tailor: 'Tailor to a job', jobs: 'Jobs', applications: 'Applications', letters: 'Cover letters', letter: 'Cover letter' },
 } as const;
 type Page = keyof (typeof TITLES)['it'];
 
@@ -93,6 +95,18 @@ export async function TailorView({ locale, cv }: { locale: Locale; cv?: string }
   return (
     <PageTransition>
       <Tailor resumes={resumes} preselect={preselect} />
+    </PageTransition>
+  );
+}
+
+export async function JobsView({ locale }: { locale: Locale }) {
+  const user = await requireUser(href('jobs', locale));
+  const profile = await me(user.id);
+  const c = profile.targetCountry?.toLowerCase();
+  const country = ((JOB_COUNTRIES as readonly string[]).includes(c ?? '') ? c : locale === 'en' ? 'us' : 'it') as JobCountry;
+  return (
+    <PageTransition>
+      <Jobs initialCountry={country} />
     </PageTransition>
   );
 }

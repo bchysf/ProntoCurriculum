@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { AppShell } from '@/components/app/AppShell';
 import { Documents, type DocItem } from '@/components/app/Documents';
 import { Kanban, type App } from '@/components/app/Kanban';
+import { Jobs } from '@/components/app/Jobs';
 import { SAMPLE } from '@/templates/sample';
 import { defaultDesign, emptyProfile } from '@/lib/resume/schema';
 import { DOC_FONTS_HREF } from '@/templates/tokens';
@@ -29,7 +30,7 @@ export default async function DevArea({ searchParams }: { searchParams: Promise<
     <>
       <link rel="stylesheet" href={DOC_FONTS_HREF} precedence="default" />
       <AppShell name="Giulia Ferraro" email="giulia@example.com" credits={1}>
-        {vista === 'candidature' ? <Kanban initial={apps} resumes={docs} /> : <Documents firstName="Giulia" items={docs} applications={3} profile={emptyProfile()} />}
+        {vista === 'lavoro' ? <Jobs initialCountry="us" apiBase="/api/dev/jobs" /> : vista === 'candidature' ? <Kanban initial={apps} resumes={docs} /> : <Documents firstName="Giulia" items={docs} applications={3} profile={emptyProfile()} />}
       </AppShell>
     </>
   );

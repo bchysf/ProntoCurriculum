@@ -49,6 +49,19 @@ export function Tailor({ resumes, preselect }: { resumes: TailorResume[]; presel
   const abort = useRef<AbortController | null>(null);
 
   useEffect(() => () => abort.current?.abort(), []);
+  // Arriving from the job board: the ad is already here, nothing to paste.
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem('pc-tailor-job');
+      if (!raw) return;
+      sessionStorage.removeItem('pc-tailor-job');
+      const j = JSON.parse(raw) as { text?: string; title?: string; company?: string; url?: string };
+      if (j.text) { setMode('text'); setAd(j.text); }
+      if (j.title) setJobTitle(j.title);
+      if (j.company) setJobCompany(j.company);
+      if (j.url) setUrl(j.url);
+    } catch { /* nothing to prefill */ }
+  }, []);
   useEffect(() => {
     if (phase !== 'busy') return;
     const t = setInterval(() => setStep((s) => Math.min(s + 1, STEP_COUNT - 1)), 3200);
