@@ -36,7 +36,7 @@ export type RawJob = {
   company: string; // '' when hidden
   location: string; // as the provider wrote it, e.g. "Toronto, ON"
   country: string; // ISO alpha-2 lower case, '' when unknown
-  description: string; // plain text, paragraphs separated by \n\n, max ~6000 chars
+  description: string; // plain text, paragraphs separated by \n\n, max ~15000 chars
   url: string; // where the user applies (provider redirect or employer page)
   source: string; // display name, e.g. "Adzuna", "Greenhouse"
   postedAt: string | null; // ISO 8601
@@ -55,6 +55,8 @@ export type Job = Omit<RawJob, 'employmentType' | 'remote'> & {
   skills: string[]; // normalised skill names found in title + description
   annualSalary: { min: number | null; max: number | null; currency: string } | null;
   sources: string[]; // every board this posting was found on (after dedupe)
+  /** Set when a board only sends a snippet but can give the whole ad on request (Reed). */
+  fullTextId?: string;
 };
 
 export type Match = {

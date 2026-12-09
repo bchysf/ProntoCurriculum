@@ -1,5 +1,6 @@
 import 'server-only';
 import { searchJobs, facetsOf } from './search';
+import { fullText as reedFullText } from './providers/reed';
 import { applyFilters, rank, type Candidate } from './match';
 import { defaultCountry } from './candidate';
 import { parseQuery } from './query';
@@ -53,3 +54,19 @@ export async function runForYou(url: string, ctx: Ctx, cand: NonNullable<Cand>) 
 }
 
 export const ctxOf = (req: Request, ip: string): Ctx => ({ ip, userAgent: req.headers.get('user-agent') ?? 'Mozilla/5.0' });
+
+/* The whole text of an ad whose board only sent a snippet in the search
+   results. Kept for an hour: ads rarely change and boards limit calls. */
+const fullCache = new Map<string, { at: number; text: string }>();
+export async function runFullText(url: string): Promise<{ description: string }> {
+  const id = new URL(url).searchParams.get('id') ?? '';
+  if (!/^reed:\d{1,12}$/.test(id)) return { description: '' };
+  const hit = fullCache.get(id);
+  if (hit && Date.now() - hit.at < 3_600_000) return { description: hit.text };
+  const text = await reedFullText(id, AbortSignal.timeout(6000)).catch(() => '');
+  if (text) {
+    if (fullCache.size > 500) fullCache.delete(fullCache.keys().next().value!);
+    fullCache.set(id, { at: Date.now(), text });
+  }
+  return { description: text };
+}

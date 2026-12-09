@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, LayoutGroup, animate, motion, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react';
 import { ArrowRight, ArrowUpRight, Bookmark, BookmarkCheck, Check, ChevronDown, Loader2, MapPin, Search, X } from 'lucide-react';
 import { api } from '@/lib/client/api';
 import { useHref, useLocale, useT } from '@/lib/i18n/client';
@@ -281,7 +281,7 @@ export function Jobs({ initialCountry, apiBase = '/api/jobs' }: { initialCountry
         <div className="sticky top-6 hidden h-[calc(100vh-3rem)] lg:block">
           <div className="flex h-full flex-col overflow-hidden rounded-3xl bg-white shadow-card ring-1 ring-black/5">
             {current ? (
-              <JobDetail key={current.id} job={current} extra={extra} saved={saved.has(current.id)} onSave={() => void save(current)} />
+              <JobDetail key={current.id} job={current} extra={extra} apiBase={apiBase} saved={saved.has(current.id)} onSave={() => void save(current)} />
             ) : listLoading ? (
               <div className="space-y-4 p-8"><div className="size-14 animate-pulse rounded-2xl bg-cloud" /><div className="h-6 w-2/3 animate-pulse rounded bg-cloud" /><div className="h-4 w-1/2 animate-pulse rounded bg-cloud" /></div>
             ) : (
@@ -291,7 +291,7 @@ export function Jobs({ initialCountry, apiBase = '/api/jobs' }: { initialCountry
         </div>
       </div>
 
-      <JobSheet job={sheet ? current : null} extra={extra} onClose={() => setSheet(false)} saved={current ? saved.has(current.id) : false} onSave={() => current && void save(current)} />
+      <JobSheet job={sheet ? current : null} extra={extra} apiBase={apiBase} onClose={() => setSheet(false)} saved={current ? saved.has(current.id) : false} onSave={() => current && void save(current)} />
     </div>
   );
 }
@@ -329,29 +329,6 @@ function Logo({ j, size = 48, dark }: { j: RankedJob; size?: number; dark?: bool
         <img src={`https://www.google.com/s2/favicons?domain=${domain}&sz=128`} alt="" width={size - 18} height={size - 18} onError={() => setFailed(true)} className="object-contain" />
       ) : initials(j.company || j.title)}
     </span>
-  );
-}
-
-/** A score out of 100 counting up, over a teal bar: the home page's figure. */
-function Score({ value, dark, size = 'md' }: { value: number; dark?: boolean; size?: 'md' | 'xl' }) {
-  const reduce = useReducedMotion();
-  const mv = useMotionValue(0);
-  const shown = useTransform(mv, (v) => Math.round(v));
-  const width = useTransform(mv, (v) => `${v}%`);
-  useEffect(() => {
-    const c = animate(mv, value, { duration: reduce ? 0 : 1.4, ease: EASE, delay: reduce ? 0 : 0.2 });
-    return () => c.stop();
-  }, [mv, value, reduce]);
-  return (
-    <div className={size === 'xl' ? 'w-full' : 'w-24'}>
-      <p className="flex items-baseline justify-end">
-        <motion.span className={cn('font-black tabular-nums tracking-tight', size === 'xl' ? 'text-6xl leading-none sm:text-7xl' : 'text-[26px] leading-none')}>{shown}</motion.span>
-        <span className={cn(size === 'xl' ? 'text-2xl' : 'text-[13px]', dark ? 'text-white/50' : 'text-mute')}>/100</span>
-      </p>
-      <div className={cn('overflow-hidden rounded-full', size === 'xl' ? 'mt-5 h-2' : 'mt-2 h-1.5', dark ? 'bg-white/10' : 'bg-cloud')}>
-        <motion.div className="h-full rounded-full bg-teal" style={{ width }} />
-      </div>
-    </div>
   );
 }
 
@@ -500,7 +477,7 @@ function ListCard({ j, active, onOpen, saved, onSave }: { j: RankedJob; active: 
 
 /* ── detail ──────────────────────────────────────────────────────── */
 
-function JobDetail({ job, extra, saved, onSave, onClose }: { job: RankedJob; extra: string[]; saved: boolean; onSave: () => void; onClose?: () => void }) {
+function JobDetail({ job, extra, apiBase, saved, onSave, onClose }: { job: RankedJob; extra: string[]; apiBase: string; saved: boolean; onSave: () => void; onClose?: () => void }) {
   const m = useT(jobsMessages);
   const locale = useLocale();
   const to = useHref();
@@ -515,6 +492,20 @@ function JobDetail({ job, extra, saved, onSave, onClose }: { job: RankedJob; ext
     [m.posted, days !== null ? m.ago(days) : '—'],
   ];
   const words = [...(job.match?.matchedSkills ?? []), ...extra];
+  // Some boards send only the start of the ad; Reed gives the rest on request.
+  const [full, setFull] = useState('');
+  const [fullState, setFullState] = useState<'idle' | 'loading' | 'done'>(job.fullTextId ? 'loading' : 'idle');
+  useEffect(() => {
+    if (!job.fullTextId) return;
+    let alive = true;
+    api<{ description: string }>(`${apiBase}/full?id=${encodeURIComponent(job.fullTextId)}`)
+      .then((r) => { if (alive) setFull(r.description); })
+      .catch(() => undefined)
+      .finally(() => { if (alive) setFullState('done'); });
+    return () => { alive = false; };
+  }, [job.fullTextId, apiBase]);
+  const text = full.length > job.description.length ? full : job.description;
+  const partial = fullState !== 'loading' && (text.length < 700 || /(…|\.\.\.)\s*$/.test(text));
   return (
     <>
       <div className="flex-none border-b border-line p-6 sm:p-7">
@@ -537,24 +528,6 @@ function JobDetail({ job, extra, saved, onSave, onClose }: { job: RankedJob; ext
       </div>
 
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.35, delay: 0.05 }} className="min-h-0 flex-1 space-y-8 overflow-y-auto overscroll-contain p-6 sm:p-7" data-lenis-prevent>
-        {job.match && (
-          <section className="rounded-3xl bg-ink p-6 text-white">
-            <div className="flex flex-wrap items-end gap-x-8 gap-y-5">
-              <div className="w-44 flex-none"><p className="text-[13px] text-white/60">{m.match}</p><div className="mt-1"><Score value={job.match.score} dark size="xl" /></div></div>
-              <ul className="min-w-[200px] flex-1 space-y-1.5">
-                {job.match.reasons.slice(0, 3).map((r, i) => <li key={i} className="flex items-start gap-2 text-[13.5px] text-white/80"><Check size={14} strokeWidth={3} className="mt-0.5 flex-none text-teal" /> {r}</li>)}
-              </ul>
-            </div>
-            {(job.match.matchedSkills.length > 0 || job.match.missingSkills.length > 0) && (
-              <ul className="mt-6 flex flex-wrap gap-2 border-t border-white/10 pt-5">
-                {job.match.matchedSkills.map((k, i) => <li key={`h${i}`} className="inline-flex items-center gap-1.5 rounded-full bg-teal px-3 py-1.5 text-[12.5px] font-bold text-ink"><Check size={12} strokeWidth={3} />{k}</li>)}
-                {job.match.missingSkills.map((k, i) => <li key={`m${i}`} className="rounded-full bg-white/10 px-3 py-1.5 text-[12.5px] font-bold text-white/70">{k}</li>)}
-              </ul>
-            )}
-            {job.match.missingSkills.length > 0 && <p className="mt-3 text-[12.5px] text-white/50">{m.missHint}</p>}
-          </section>
-        )}
-
         <section>
           <h3 className="text-[17px] font-bold tracking-[-0.01em]">{m.details}</h3>
           <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
@@ -569,9 +542,14 @@ function JobDetail({ job, extra, saved, onSave, onClose }: { job: RankedJob; ext
 
         <section>
           <h3 className="text-[17px] font-bold tracking-[-0.01em]">{m.description}</h3>
-          <div className="mt-3 space-y-3.5 font-body text-[15px] leading-[1.7] text-ink-2">
-            {job.description.split(/\n{2,}/).filter(Boolean).map((p, i) => <p key={i} className="whitespace-pre-line"><Highlighted text={p} words={words} /></p>)}
-          </div>
+          {fullState === 'loading' && <p className="mt-3 inline-flex items-center gap-2 text-[13px] text-mute"><Loader2 size={14} className="animate-spin" /> {m.loadingFull}</p>}
+          <Description text={text} words={words} />
+          {partial && (
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-cloud px-5 py-4">
+              <p className="text-[14px] text-ink-2">{m.snippet}</p>
+              <a href={job.url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1.5 text-[14px] font-bold text-cobalt hover:underline">{m.readFull} <ArrowUpRight size={15} /></a>
+            </div>
+          )}
           <p className="mt-5 text-[12.5px] text-mute">{m.via(job.sources.join(', '))}</p>
         </section>
       </motion.div>
@@ -579,8 +557,46 @@ function JobDetail({ job, extra, saved, onSave, onClose }: { job: RankedJob; ext
   );
 }
 
+const BULLET = /^(?:[-•*·▪●◦–]|\d{1,2}[.)])\s+/;
+const isHeading = (l: string) => l.length <= 70 && !BULLET.test(l) && !/[.!?,;]$/.test(l) && (l.endsWith(':') || l.split(/\s+/).length <= 6);
+
+/** The ad laid out as it was written: headings, paragraphs and bullet lists. */
+function Description({ text, words }: { text: string; words: string[] }) {
+  const blocks = useMemo(() => {
+    const out: Array<{ kind: 'h' | 'p'; text: string } | { kind: 'ul'; items: string[] }> = [];
+    const body = text.replace(/^\s*(?:…|\.{3})\s*/, '');
+    for (const block of body.split(/\n{2,}/)) {
+      const lines = block.split('\n').map((l) => l.trim()).filter(Boolean);
+      lines.forEach((l, i) => {
+        const last = out[out.length - 1];
+        if (BULLET.test(l)) {
+          const item = l.replace(BULLET, '');
+          if (last?.kind === 'ul') last.items.push(item); else out.push({ kind: 'ul', items: [item] });
+        } else if (isHeading(l) && (lines.length === 1 || i < lines.length - 1)) {
+          out.push({ kind: 'h', text: l.replace(/:$/, '') });
+        } else {
+          out.push({ kind: 'p', text: l });
+        }
+      });
+    }
+    return out;
+  }, [text]);
+  return (
+    <div className="mt-3 font-body text-[15px] leading-[1.7] text-ink-2">
+      {blocks.map((b, i) =>
+        b.kind === 'h' ? <h4 key={i} className="mb-1.5 mt-6 font-sans text-[15.5px] font-bold text-ink first:mt-0">{b.text}</h4>
+        : b.kind === 'ul' ? (
+          <ul key={i} className="my-3 space-y-1.5">
+            {b.items.map((it, k) => <li key={k} className="relative pl-5 before:absolute before:left-1 before:top-[0.7em] before:h-1.5 before:w-1.5 before:rounded-full before:bg-ink-2/40"><Highlighted text={it} words={words} /></li>)}
+          </ul>
+        ) : <p key={i} className="my-3 first:mt-0"><Highlighted text={b.text} words={words} /></p>,
+      )}
+    </div>
+  );
+}
+
 /** Small screens: the same detail, as a sheet over the list. */
-function JobSheet({ job, extra, onClose, saved, onSave }: { job: RankedJob | null; extra: string[]; onClose: () => void; saved: boolean; onSave: () => void }) {
+function JobSheet({ job, extra, apiBase, onClose, saved, onSave }: { job: RankedJob | null; extra: string[]; apiBase: string; onClose: () => void; saved: boolean; onSave: () => void }) {
   const reduce = useReducedMotion();
   useEffect(() => {
     if (!job) return;
@@ -599,7 +615,7 @@ function JobSheet({ job, extra, onClose, saved, onSave }: { job: RankedJob | nul
             onClick={(e) => e.stopPropagation()}
             className="flex h-full w-full max-w-[640px] flex-col bg-white"
           >
-            <JobDetail job={job} extra={extra} saved={saved} onSave={onSave} onClose={onClose} />
+            <JobDetail key={job.id} job={job} extra={extra} apiBase={apiBase} saved={saved} onSave={onSave} onClose={onClose} />
           </motion.aside>
         </motion.div>
       )}

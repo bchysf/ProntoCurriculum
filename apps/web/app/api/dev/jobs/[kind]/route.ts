@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { SAMPLE } from '@/templates/sample';
 import { candidateFrom } from '@/lib/jobs/match';
 import { parseQuery } from '@/lib/jobs/query';
-import { ctxOf, runForYou, runSearch } from '@/lib/jobs/service';
+import { ctxOf, runForYou, runFullText, runSearch } from '@/lib/jobs/service';
 
 /* Development only: the job board in the dashboard playground (/dev/area?vista=lavoro),
    matched against the sample CV instead of an account. Refuses outside localhost dev. */
@@ -17,5 +17,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ kind
   const ctx = ctxOf(req, '127.0.0.1');
   if (kind === 'search') return NextResponse.json(await runSearch(req.url, ctx, cand));
   if (kind === 'for-you') return NextResponse.json(await runForYou(req.url, ctx, cand));
+  if (kind === 'full') return NextResponse.json(await runFullText(req.url));
   return new NextResponse('Not found', { status: 404 });
 }

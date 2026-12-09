@@ -3,7 +3,7 @@ import 'server-only';
 /* Text helpers shared by providers and the classifier: HTML to plain text,
    entity decoding, accent folding. */
 
-export const MAX_DESCRIPTION = 6000;
+export const MAX_DESCRIPTION = 15_000;
 
 const NAMED_ENTITIES: Record<string, string> = {
   amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ensp: ' ', emsp: ' ', thinsp: ' ',

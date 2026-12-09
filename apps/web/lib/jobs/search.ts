@@ -145,6 +145,7 @@ function merge(a: Job, b: Job): Job {
     tags: [...new Set([...base.tags, ...other.tags])].slice(0, 8),
     sources: [...new Set([...base.sources, ...other.sources])],
     companyUrl: base.companyUrl ?? other.companyUrl,
+    fullTextId: base.fullTextId ?? other.fullTextId,
     country: base.country || other.country,
   };
 }

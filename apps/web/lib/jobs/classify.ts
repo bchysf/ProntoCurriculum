@@ -514,5 +514,6 @@ export function classify(raw: RawJob): Job {
     skills,
     annualSalary: annualise(raw.salary),
     sources: [raw.source],
+    ...(raw.id.startsWith('reed:') ? { fullTextId: raw.id } : {}),
   };
 }

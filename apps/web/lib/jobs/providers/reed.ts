@@ -21,6 +21,15 @@ type ReedJob = {
   currency?: string | null;
 };
 
+/** The whole ad: search results carry only its first ~450 characters. */
+export async function fullText(id: string, signal: AbortSignal): Promise<string> {
+  const key = process.env.REED_API_KEY;
+  const n = id.match(/^reed:(\d+)$/)?.[1];
+  if (!key || !n) return '';
+  const j = await fetchJson<ReedJob>(name, `https://www.reed.co.uk/api/1.0/jobs/${n}`, { headers: { authorization: basicAuth(key) }, signal });
+  return htmlToText(j.jobDescription, 40_000);
+}
+
 function ukDate(d: string | undefined): string | null {
   const m = d?.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
   return m ? new Date(Date.UTC(+m[3]!, +m[2]! - 1, +m[1]!)).toISOString() : null;
