@@ -196,9 +196,12 @@ function NewLetter({ resumes, onClose }: { resumes: ResumeOption[]; onClose: () 
 
         <AnimatePresence mode="wait" initial={false}>
           {phase === 'busy' ? (
-            <motion.div key="busy" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="py-8">
-              <Progress steps={STEPS} step={step} />
-              <button type="button" onClick={() => { abort.current?.abort(); setPhase('form'); }} className="mt-8 text-[13.5px] font-bold text-mute hover:text-ink">{m.cancel}</button>
+            <motion.div key="busy" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="flex items-center gap-8 py-8">
+              <LetterSheet />
+              <div className="min-w-0 flex-1">
+                <Progress steps={STEPS} step={step} />
+                <button type="button" onClick={() => { abort.current?.abort(); setPhase('form'); }} className="mt-8 text-[13.5px] font-bold text-mute hover:text-ink">{m.cancel}</button>
+              </div>
             </motion.div>
           ) : (
             <motion.div key="form" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-6 space-y-6">
@@ -262,6 +265,22 @@ export function Progress({ steps, step }: { steps: string[]; step: number }) {
       </AnimatePresence>
       <div className="mt-3 h-1 overflow-hidden rounded-full bg-line">
         <motion.div className="h-full rounded-full bg-violet" animate={{ width: `${((at + 1) / steps.length) * 100}%` }} transition={{ duration: 0.8, ease: EASE }} />
+      </div>
+    </div>
+  );
+}
+
+/** A letter whose lines write themselves while the draft is prepared. */
+function LetterSheet() {
+  const lines = [70, 92, 88, 95, 60, 0, 90, 84, 93, 48, 0, 36];
+  return (
+    <div aria-hidden className="hidden h-44 w-32 flex-none rounded-lg bg-white p-4 shadow-paper ring-1 ring-black/5 sm:block">
+      <div className="h-2 w-12 rounded bg-violet/70" />
+      <div className="mt-3 space-y-1.5">
+        {lines.map((w, i) => w === 0 ? <div key={i} className="h-1.5" /> : (
+          <motion.div key={i} className="h-1 origin-left rounded bg-ink/15" style={{ width: `${w}%` }}
+            initial={{ scaleX: 0 }} animate={{ scaleX: [0, 1, 1, 0] }} transition={{ duration: 5, times: [0, 0.12, 0.85, 1], delay: i * 0.25, repeat: Infinity, repeatDelay: 0.6, ease: 'easeOut' }} />
+        ))}
       </div>
     </div>
   );

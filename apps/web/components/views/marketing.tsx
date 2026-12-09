@@ -7,7 +7,7 @@ import { ReferralCatcher } from '@/components/marketing/ReferralCatcher';
 import { Hero } from '@/components/marketing/Hero';
 import { Story } from '@/components/marketing/Story';
 import { Gallery } from '@/components/marketing/Gallery';
-import { FactsMarquee, TemplateShowcase, Features, PricingTeaser, Plans, Faq, FinalCta } from '@/components/marketing/Sections';
+import { TemplateShowcase, Features, PricingTeaser, Plans, Faq, FinalCta } from '@/components/marketing/Sections';
 import { pricingPageMessages, templatesPageMessages } from '@/components/marketing/pageMessages';
 import { getUser } from '@/lib/auth/session';
 import { alternates, type Locale } from '@/lib/i18n';
@@ -38,7 +38,6 @@ export function HomeView() {
       <link rel="stylesheet" href={DOC_FONTS_HREF} precedence="default" />
       <main>
         <Hero />
-        <FactsMarquee />
         <Story />
         <TemplateShowcase />
         <Features />

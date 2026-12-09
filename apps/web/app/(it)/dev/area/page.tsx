@@ -3,6 +3,8 @@ import { AppShell } from '@/components/app/AppShell';
 import { Documents, type DocItem } from '@/components/app/Documents';
 import { Kanban, type App } from '@/components/app/Kanban';
 import { Jobs } from '@/components/app/Jobs';
+import { Tailor } from '@/components/app/Tailor';
+import { CoverLetters } from '@/components/app/CoverLetters';
 import { SAMPLE } from '@/templates/sample';
 import { defaultDesign, emptyProfile } from '@/lib/resume/schema';
 import { DOC_FONTS_HREF } from '@/templates/tokens';
@@ -30,7 +32,7 @@ export default async function DevArea({ searchParams }: { searchParams: Promise<
     <>
       <link rel="stylesheet" href={DOC_FONTS_HREF} precedence="default" />
       <AppShell name="Giulia Ferraro" email="giulia@example.com" credits={1}>
-        {vista === 'lavoro' ? <Jobs initialCountry="us" apiBase="/api/dev/jobs" /> : vista === 'candidature' ? <Kanban initial={apps} resumes={docs} /> : <Documents firstName="Giulia" items={docs} applications={3} profile={emptyProfile()} />}
+        {vista === 'adatta' ? <Tailor resumes={docs.map((d) => ({ id: d.id, title: d.title, kind: d.kind, jobCompany: d.jobCompany, updatedAt: d.updatedAt, data: d.data, design: d.design }))} preselect="a" /> : vista === 'lettere' ? <CoverLetters letters={[{ id: 'l1', company: 'Lavazza', role: 'Brand Manager', updatedAt: new Date(now - 4e7).toISOString(), excerpt: 'Da nove anni costruisco marchi nel food e nel retail: in Lavazza vorrei portare la stessa attenzione ai numeri e alle persone.' }]} resumes={docs.map((d) => ({ id: d.id, title: d.title, kind: d.kind, jobTitle: d.jobTitle, jobCompany: d.jobCompany, updatedAt: d.updatedAt, data: d.data }))} /> : vista === 'lavoro' ? <Jobs initialCountry="us" apiBase="/api/dev/jobs" /> : vista === 'candidature' ? <Kanban initial={apps} resumes={docs} /> : <Documents firstName="Giulia" items={docs} applications={3} profile={emptyProfile()} />}
       </AppShell>
     </>
   );

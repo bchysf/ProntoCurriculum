@@ -18,27 +18,6 @@ import { planMessages, sectionsMessages } from './messages';
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
-/* ── Facts strip: true statements only, no invented user counts ─────────── */
-export function FactsMarquee() {
-  const FACTS = useT(sectionsMessages).facts;
-  const ref = useRef<HTMLDivElement>(null);
-  const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] });
-  const x = useTransform(scrollYProgress, [0, 1], ['0%', '-30%']);
-  const reduce = useReducedMotion();
-  return (
-    <div ref={ref} className="relative -rotate-[1.5deg] overflow-hidden border-y border-ink bg-saffron py-5">
-      <motion.div style={{ x: reduce ? 0 : x }} className="flex w-max gap-10 whitespace-nowrap text-[clamp(1.4rem,3vw,2.4rem)] font-bold tracking-tight">
-        {[...FACTS, ...FACTS, ...FACTS].map((f, i) => (
-          <span key={i} className="flex items-center gap-10">
-            {f}
-            <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden><path d="M11 0l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="currentColor" /></svg>
-          </span>
-        ))}
-      </motion.div>
-    </div>
-  );
-}
-
 /* ── Templates: two rows drifting in opposite directions ───────────────── */
 export function TemplateShowcase() {
   const ref = useRef<HTMLDivElement>(null);

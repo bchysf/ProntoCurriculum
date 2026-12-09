@@ -130,8 +130,6 @@ export function Tailor({ resumes, preselect }: { resumes: TailorResume[]; presel
         {m.intro}
       </motion.p>
 
-      <Stepper stage={stage} />
-
       {resumes.length === 0 ? (
         <div className="mt-8 rounded-3xl bg-white p-8 shadow-card">
           <p className="text-xl font-bold tracking-[-0.02em]">{m.noCvTitle}</p>
@@ -212,24 +210,6 @@ export function Tailor({ resumes, preselect }: { resumes: TailorResume[]; presel
   );
 }
 
-/** What the analysis is doing now, over a bar that fills as it goes. */
-function Stepper({ stage }: { stage: number }) {
-  const labels = useT(tailorMessages).stages;
-  const at = Math.min(stage, labels.length - 1);
-  return (
-    <div className="mx-auto mt-8 w-full max-w-sm" aria-live="polite">
-      <AnimatePresence mode="wait">
-        <motion.p key={at} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.3, ease: EASE }} className="text-center text-[14px] font-bold">
-          {labels[at]}
-        </motion.p>
-      </AnimatePresence>
-      <div className="mt-3 h-1 overflow-hidden rounded-full bg-line">
-        <motion.div className="h-full rounded-full bg-cobalt" animate={{ width: `${((at + 1) / labels.length) * 100}%` }} transition={{ duration: 0.8, ease: EASE }} />
-      </div>
-    </div>
-  );
-}
-
 /** A sheet with a band sweeping over it while the analysis runs. */
 function Scanner() {
   const reduce = useReducedMotion();
@@ -283,10 +263,10 @@ function ResultView({ base, ad, result, creating, error, onBack, onCreate }: {
   return (
     <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.5, ease: EASE }} className="mt-8 space-y-6">
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-        <div className="flex flex-col items-center justify-center rounded-3xl bg-white p-8 text-center shadow-card">
+        <div className="flex flex-col justify-between rounded-3xl bg-ink p-7 text-white shadow-lift sm:p-8">
+          <p className="text-[14px] text-white/60">{m.matchTitle}</p>
           <ScoreRing value={score} />
-          <p className="mt-5 text-[17px] font-bold tracking-[-0.01em]">{m.matchTitle}</p>
-          <p className="mt-1 max-w-xs font-body text-[14px] text-mute">{verdict}</p>
+          <p className="mt-6 max-w-xs font-body text-[14.5px] text-white/70">{verdict}</p>
         </div>
         <div className="space-y-6 rounded-3xl bg-white p-6 shadow-card sm:p-7">
           <KeywordGroup title={m.foundTitle} items={found} tone="teal" empty={m.foundEmpty} />
@@ -358,12 +338,12 @@ function ScoreRing({ value }: { value: number }) {
   }, [mv, value, reduce]);
   const bar = value >= 75 ? 'bg-teal' : value >= 50 ? 'bg-saffron' : 'bg-coral';
   return (
-    <div className="w-44" role="img" aria-label={m.scoreLabel(value)}>
+    <div className="mt-4" role="img" aria-label={m.scoreLabel(value)}>
       <p className="flex items-baseline">
-        <motion.span className="text-6xl font-bold tabular-nums leading-none tracking-[-0.05em]">{shown}</motion.span>
-        <span className="text-2xl font-bold text-mute">%</span>
+        <motion.span className="text-7xl font-black tabular-nums leading-none tracking-tight">{shown}</motion.span>
+        <span className="text-2xl text-white/50">/100</span>
       </p>
-      <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-line">
+      <div className="mt-5 h-2 overflow-hidden rounded-full bg-white/10">
         <motion.div className={cn('h-full rounded-full', bar)} style={{ width }} />
       </div>
     </div>
