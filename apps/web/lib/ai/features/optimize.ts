@@ -353,8 +353,27 @@ export async function rewriteField(input: z.infer<typeof RewriteFieldRequest>, s
   );
   // Numbers must come from this CV; a bullet carrying an invented one is dropped.
   const allowed = buildAllowedNumbers(`${description}\n${JSON.stringify(leanResume(resume))}`, factsFor(exps));
-  const kept = cleanBullets(bullets).slice(0, cap).filter((b) => !inventedNumbers(b, allowed).length);
-  return { text: kept.length ? bulletsToDescription(metricsFirst(kept)) : description };
+  // A trailing clause the source never supports (", ensuring alignment") is cut at the comma.
+  const sourceStems = buildSourceStems(`${exp.role} ${exp.company}\n${description}\n${JSON.stringify(leanResume(resume))}`);
+  const cleaned = cleanBullets(bullets);
+  const checkPadding = sourceOverlap(cleaned, sourceStems) >= 0.35;
+  const kept = cleaned.slice(0, cap)
+    .filter((b) => !inventedNumbers(b, allowed).length)
+    .map((b) => {
+      const cut = checkPadding ? paddingStart(b, sourceStems) : -1;
+      return cut > 0 ? b.slice(0, cut).replace(/[\s,;—–]+$/, '') : b;
+    })
+    .filter((b) => wordCount(b) >= 4);
+  // A measured result is never lost in a rewrite: a source bullet whose
+  // figures appear in no kept bullet comes back as written.
+  const figures = (t: string) => (t.match(/\d+(?:[.,]\d+)?/g) ?? []).map((n) => n.replace(',', '.'));
+  const keptFigures = new Set(kept.flatMap(figures));
+  const lost = splitBullets(description).filter((b) => {
+    const f = figures(b).filter((n) => !/^(19|20)\d{2}$/.test(n));
+    return f.length > 0 && !f.some((n) => keptFigures.has(n));
+  });
+  const final = [...kept, ...lost];
+  return { text: final.length ? bulletsToDescription(metricsFirst(final)) : description };
 }
 
 async function rewriteSummary(resume: ResumeData, lang: CvLang, current: string, instruction: string | undefined, signal?: AbortSignal): Promise<string> {

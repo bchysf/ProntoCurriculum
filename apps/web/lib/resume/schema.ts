@@ -70,6 +70,9 @@ export const ResumeMetaSchema = z.object({
   level: z.enum(LEVELS).default('mid'),
   // ISO 3166 alpha-2, lower case ('it', 'gb', 'de'...). '' = not chosen.
   country: z.string().max(2).default(''),
+  // The role this CV is aimed at. Set in the wizard, the editor or by the
+  // assistant; the optimiser and the job matcher write towards it.
+  targetRole: z.string().max(120).default(''),
 });
 export type ResumeMeta = z.infer<typeof ResumeMetaSchema>;
 
@@ -104,7 +107,7 @@ export const ResumeDataSchema = z.object({
   custom: z.array(CustomSectionSchema).default([]),
   // GDPR authorisation clause (Italian CVs). Off for non-EU applications.
   privacyClause: z.boolean().default(true),
-  meta: ResumeMetaSchema.default({ level: 'mid', country: '' }),
+  meta: ResumeMetaSchema.default({ level: 'mid', country: '', targetRole: '' }),
 });
 export type ResumeData = z.infer<typeof ResumeDataSchema>;
 export type Experience = z.infer<typeof ExperienceSchema>;

@@ -21,12 +21,14 @@ import {
   sectionsDone, useSectionUi, type SectionId, type Sync,
 } from './forms';
 import { DesignPanel } from './DesignPanel';
+import { AiPanel } from './AiPanel';
+import { aiMessages } from './aiMessages';
 import { CheckPanel, runChecks, score, type Patch } from './CheckPanel';
 import { editorMessages, type EditorMessages } from './editorMessages';
 import { cn } from '@/lib/cn';
 
 const EASE = [0.16, 1, 0.3, 1] as const;
-type Tab = 'content' | 'design' | 'check';
+type Tab = 'content' | 'ai' | 'design' | 'check';
 type Toast = { text: string; action?: { label: string; run: () => void } };
 
 export type EditorProps = {
@@ -42,6 +44,7 @@ export type EditorProps = {
 
 export function Editor({ id, initial, updatedAt, unlocked: initUnlocked, credits: initCredits, paid, profile: initialProfile = null }: EditorProps) {
   const m = useT(editorMessages);
+  const ai = useT(aiMessages);
   const locale = useLocale();
   const to = useHref();
   const { doc, update, undo, redo, save, flush, reload, overwrite, canUndo, canRedo } = useEditor(id, initial, updatedAt);
@@ -100,7 +103,7 @@ export function Editor({ id, initial, updatedAt, unlocked: initUnlocked, credits
     const levelChanged = level !== doc.data.meta.level;
     update((d) => ({
       ...d,
-      data: { ...d.data, privacyClause: c.privacyClause, meta: { country, level } },
+      data: { ...d.data, privacyClause: c.privacyClause, meta: { ...d.data.meta, country, level } },
       design: {
         ...d.design,
         showPhoto: c.photo === 'avoid' ? false : d.design.showPhoto || Boolean(d.data.personal.photo),
@@ -226,7 +229,7 @@ export function Editor({ id, initial, updatedAt, unlocked: initUnlocked, credits
         <div className={cn('flex min-h-0 flex-col border-r border-line bg-cloud', mobilePreview && 'hidden lg:flex')}>
           <LayoutGroup>
             <nav className="flex flex-none gap-1 px-4 pt-4 sm:px-6" aria-label={m.panels}>
-              {([['content', m.tabs.content], ['design', m.tabs.design], ['check', `${m.tabs.check} ${checkScore}`]] as const).map(([k, label]) => (
+              {([['content', m.tabs.content], ['ai', ai.tab], ['design', m.tabs.design], ['check', `${m.tabs.check} ${checkScore}`]] as const).map(([k, label]) => (
                 <button key={k} type="button" onClick={() => setTab(k)} className={cn('relative rounded-full px-4 py-2 text-[14px] font-bold transition-colors', tab === k ? 'text-white' : 'text-ink-2 hover:text-ink')}>
                   {tab === k && <motion.span layoutId="ed-tab" className="absolute inset-0 rounded-full bg-ink" transition={{ type: 'spring', stiffness: 450, damping: 34 }} />}
                   <span className="relative">{label}</span>
@@ -259,6 +262,7 @@ export function Editor({ id, initial, updatedAt, unlocked: initUnlocked, credits
                     ))}
                   </div>
                 )}
+                {tab === 'ai' && <AiPanel docId={id} doc={doc} update={update} translate={translate} say={say} />}
                 {tab === 'design' && (
                   <div className="rounded-3xl bg-white p-6 shadow-card">
                     <DesignPanel
