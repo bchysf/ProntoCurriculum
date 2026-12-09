@@ -14,12 +14,14 @@ const EASE = [0.16, 1, 0.3, 1] as const;
 export const STATUSES = ['wishlist', 'applied', 'interview', 'offer', 'rejected'] as const;
 type Status = (typeof STATUSES)[number];
 
-const COLS: Record<Status, { dot: string; soft: string }> = {
-  wishlist: { dot: 'bg-mute', soft: 'bg-white' },
-  applied: { dot: 'bg-cobalt', soft: 'bg-cobalt-soft' },
-  interview: { dot: 'bg-saffron', soft: 'bg-saffron-soft' },
-  offer: { dot: 'bg-teal', soft: 'bg-teal-soft' },
-  rejected: { dot: 'bg-coral', soft: 'bg-coral-soft' },
+/* Each stage owns a brand colour: a solid rule across the top of its column,
+   and the fill of its button when selected. */
+const COLS: Record<Status, { bar: string; soft: string; on: string }> = {
+  wishlist: { bar: 'bg-ink-2', soft: 'bg-white', on: 'bg-ink text-white' },
+  applied: { bar: 'bg-cobalt', soft: 'bg-cobalt-soft', on: 'bg-cobalt text-white' },
+  interview: { bar: 'bg-saffron', soft: 'bg-saffron-soft', on: 'bg-saffron text-ink' },
+  offer: { bar: 'bg-teal', soft: 'bg-teal-soft', on: 'bg-teal text-white' },
+  rejected: { bar: 'bg-coral', soft: 'bg-coral-soft', on: 'bg-coral text-white' },
 };
 
 export type App = {
@@ -148,16 +150,16 @@ function Column({ status, cards, dragging, over, onOver, onLeave, onDrop, onDrag
   };
   return (
     <section
-      className={cn('flex w-[280px] flex-none snap-start flex-col rounded-3xl p-3 transition-colors duration-300', over !== null ? c.soft : 'bg-[#eceef4]')}
+      className={cn('relative flex w-[280px] flex-none snap-start flex-col overflow-hidden rounded-3xl p-3 pt-4 transition-colors duration-300', over !== null ? c.soft : 'bg-[#eceef4]')}
       onDragOver={(e) => { if (!dragging) return; e.preventDefault(); onOver(indexAt(e.clientY)); }}
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) onLeave(); }}
       onDrop={(e) => { e.preventDefault(); onDrop(indexAt(e.clientY)); }}
       aria-label={c.label}
     >
-      <header className="flex items-center gap-2 px-2 pb-3 pt-1">
-        <span className={cn('size-2.5 rounded-full', c.dot)} />
-        <h2 className="flex-1 text-[14px] font-bold">{c.label}</h2>
-        <span className="rounded-full bg-white px-2 py-0.5 text-[12px] font-bold text-mute">{cards.length}</span>
+      <motion.span aria-hidden className={cn('absolute inset-x-0 top-0 origin-left', c.bar)} initial={{ scaleX: 0, height: 4 }} animate={{ scaleX: 1, height: over !== null ? 7 : 4 }} transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }} />
+      <header className="flex items-baseline gap-2 px-2 pb-3 pt-1">
+        <h2 className="flex-1 text-[14.5px] font-bold">{c.label}</h2>
+        <span className="text-[13px] font-bold tabular-nums text-mute">{cards.length}</span>
         <button type="button" onClick={onAdd} className="grid size-7 place-items-center rounded-full text-mute hover:bg-white hover:text-ink" aria-label={m.addIn(c.label)}><Plus size={15} /></button>
       </header>
       <AnimatePresence>{adding && <QuickAdd onCancel={onCancelAdd} onCreate={onCreate} />}</AnimatePresence>
@@ -241,8 +243,8 @@ function Details({ app, resumes, onClose, onSave, onDelete }: { app: App; resume
             <span className="mb-1.5 block text-[12.5px] font-bold text-ink-2">{m.statusLabel}</span>
             <div className="flex flex-wrap gap-1.5">
               {STATUSES.map((s) => (
-                <button key={s} type="button" onClick={() => put('status')(s)} className={cn('inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-bold transition-colors', a.status === s ? 'bg-ink text-white' : 'bg-cloud text-ink-2 hover:bg-line')}>
-                  <span className={cn('size-2 rounded-full', COLS[s].dot)} />{m.status[s]}
+                <button key={s} type="button" onClick={() => put('status')(s)} className={cn('rounded-full px-3.5 py-1.5 text-[13px] font-bold transition-colors', a.status === s ? COLS[s].on : 'bg-cloud text-ink-2 hover:bg-line')}>
+                  {m.status[s]}
                 </button>
               ))}
             </div>

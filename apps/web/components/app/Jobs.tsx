@@ -12,6 +12,7 @@ import {
 } from '@/lib/jobs/types';
 import { jobsMessages } from './jobsMessages';
 import { cn } from '@/lib/cn';
+import { Meter } from './Meter';
 
 /* The job board. Deliberately quiet: one list divided by hairlines, plain
    text filters with counts, the employer's own logo where we know it, and
@@ -19,9 +20,18 @@ import { cn } from '@/lib/cn';
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 type Sort = 'match' | 'hot' | 'recent' | 'salary';
-type ForYou = { country: JobCountry; titles: string[]; skills: string[]; best: RankedJob[]; hot: RankedJob[] };
+type ForYou = { country: JobCountry; titles: string[]; skills: string[]; best: RankedJob[]; hot: RankedJob[]; initial?: SearchResponse & { country: string } };
 type Filters = { category: JobCategory[]; seniority: Seniority[]; mode: WorkMode[]; type: EmploymentType[]; posted: number | null; salaryMin: number | null };
 const NO_FILTERS: Filters = { category: [], seniority: [], mode: [], type: [], posted: null, salaryMin: null };
+
+const FIELD_TONES = [
+  { text: 'text-cobalt', bar: 'bg-cobalt' },
+  { text: 'text-coral-deep', bar: 'bg-coral' },
+  { text: 'text-teal-deep', bar: 'bg-teal' },
+  { text: 'text-violet', bar: 'bg-violet' },
+  { text: 'text-saffron-deep', bar: 'bg-saffron' },
+] as const;
+const fieldTone = (c: JobCategory) => FIELD_TONES[Math.max(0, JOB_CATEGORIES.indexOf(c)) % FIELD_TONES.length]!;
 
 const initials = (s: string) => s.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '·';
 const daysSince = (iso: string | null) => (iso ? (Date.now() - new Date(iso).getTime()) / 86_400_000 : null);
@@ -56,7 +66,7 @@ export function Jobs({ initialCountry, apiBase = '/api/jobs' }: { initialCountry
   const [page, setPage] = useState(1);
   const [res, setRes] = useState<(SearchResponse & { country: string }) | null>(null);
   const [jobs, setJobs] = useState<RankedJob[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [forYou, setForYou] = useState<ForYou | null | 'none'>(null);
   const [open, setOpen] = useState<RankedJob | null>(null);
@@ -64,6 +74,7 @@ export function Jobs({ initialCountry, apiBase = '/api/jobs' }: { initialCountry
   const [showFilters, setShowFilters] = useState(false);
   const submitted = useRef({ q: '', where: '', country: initialCountry });
   const seq = useRef(0);
+  const haveInitial = useRef(false);
 
   const run = useCallback(async (opts: { page?: number; append?: boolean } = {}) => {
     const id = ++seq.current;
@@ -102,13 +113,24 @@ export function Jobs({ initialCountry, apiBase = '/api/jobs' }: { initialCountry
         setQ(first);
         submitted.current = { q: first, where: '', country: r.country };
         setCountry(r.country);
+        if (r.initial) {
+          haveInitial.current = true;
+          setRes(r.initial);
+          setJobs(r.initial.jobs);
+          setLoading(false);
+        }
       })
       .catch(() => { if (alive) setForYou('none'); });
     return () => { alive = false; };
   }, [locale, initialCountry, apiBase]);
 
   // Every change of filters or order searches again (from page 1).
-  useEffect(() => { if (forYou !== null) void run(); }, [run, forYou]);
+  // The first results arrive with the picks, so that first search is skipped.
+  useEffect(() => {
+    if (forYou === null) return;
+    if (haveInitial.current) { haveInitial.current = false; return; }
+    void run();
+  }, [run, forYou]);
 
   const submit = (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -142,7 +164,7 @@ export function Jobs({ initialCountry, apiBase = '/api/jobs' }: { initialCountry
       {/* ── search ── */}
       <motion.form
         onSubmit={submit} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: EASE, delay: 0.1 }}
-        className="mt-8 grid overflow-hidden rounded-2xl border border-line bg-white md:grid-cols-[1.5fr_1fr_190px_auto]"
+        className="mt-8 grid overflow-hidden rounded-2xl border border-line bg-white transition-[border-color,box-shadow] focus-within:border-cobalt focus-within:shadow-[0_0_0_4px_rgb(47_69_255/0.12)] md:grid-cols-[1.5fr_1fr_190px_auto]"
       >
         <SearchField label={m.what} value={q} onChange={setQ} placeholder={m.whatPh} />
         <SearchField label={m.where} value={where} onChange={setWhere} placeholder={m.wherePh} />
@@ -153,7 +175,7 @@ export function Jobs({ initialCountry, apiBase = '/api/jobs' }: { initialCountry
           </select>
           <ChevronDown size={15} className="pointer-events-none absolute bottom-4 right-4 text-mute" />
         </label>
-        <button type="submit" className="m-2 inline-flex items-center justify-center gap-2 rounded-xl bg-ink px-7 py-3.5 text-[15px] font-bold text-white transition-colors hover:bg-cobalt">
+        <button type="submit" className="m-2 inline-flex items-center justify-center gap-2 rounded-xl bg-cobalt px-7 py-3.5 text-[15px] font-bold text-white shadow-[0_14px_30px_-14px_rgb(47_69_255/0.9)] transition-[background-color,transform] hover:bg-cobalt-deep active:scale-[0.98]">
           {loading ? <Loader2 size={17} className="animate-spin" /> : <Search size={17} />} {m.search}
         </button>
       </motion.form>
@@ -201,9 +223,9 @@ export function Jobs({ initialCountry, apiBase = '/api/jobs' }: { initialCountry
             <LayoutGroup id="job-sort">
               <nav className="ml-auto flex gap-5" aria-label={m.sort}>
                 {(['match', 'hot', 'recent', 'salary'] as const).filter((s) => s !== 'match' || res?.personalised !== false).map((s) => (
-                  <button key={s} type="button" onClick={() => setSort(s)} className={cn('relative pb-3 text-[14px] font-bold transition-colors', sort === s ? 'text-ink' : 'text-mute hover:text-ink')}>
+                  <button key={s} type="button" onClick={() => setSort(s)} className={cn('relative pb-3 text-[14px] font-bold transition-colors', sort === s ? 'text-cobalt' : 'text-mute hover:text-ink')}>
                     {m.sorts[s]}
-                    {sort === s && <motion.span layoutId="sort-line" className="absolute inset-x-0 -bottom-px h-[2px] bg-ink" transition={{ type: 'spring', stiffness: 500, damping: 40 }} />}
+                    {sort === s && <motion.span layoutId="sort-line" className="absolute inset-x-0 -bottom-px h-[3px] rounded-full bg-cobalt" transition={{ type: 'spring', stiffness: 500, damping: 40 }} />}
                   </button>
                 ))}
               </nav>
@@ -216,7 +238,7 @@ export function Jobs({ initialCountry, apiBase = '/api/jobs' }: { initialCountry
 
           <ul className={cn('divide-y divide-line transition-opacity', loading && jobs.length > 0 && 'opacity-50')}>
             {jobs.map((j, i) => (
-              <motion.li key={j.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: EASE, delay: Math.min(i % 20, 8) * 0.03 }}>
+              <motion.li key={j.id} layout="position" initial={{ opacity: 0, y: 14 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-40px' }} transition={{ duration: 0.5, ease: EASE, delay: Math.min(i % 20, 6) * 0.03 }}>
                 <Row j={j} onOpen={() => setOpen(j)} saved={saved.has(j.id)} onSave={() => void save(j)} />
               </motion.li>
             ))}
@@ -263,18 +285,6 @@ function Logo({ j, size = 44 }: { j: RankedJob; size?: number }) {
   );
 }
 
-/** Match as a figure and a thin bar: readable, not decorative. */
-function MatchMeter({ value, label }: { value: number; label: string }) {
-  return (
-    <div className="w-[88px]">
-      <p className="flex items-baseline justify-between text-[12px] text-mute"><span>{label}</span><span className="text-[15px] font-bold tabular-nums text-ink">{value}%</span></p>
-      <div className="mt-1.5 h-[3px] overflow-hidden rounded-full bg-line">
-        <motion.div className="h-full bg-ink" initial={{ width: 0 }} animate={{ width: `${value}%` }} transition={{ duration: 0.9, ease: EASE }} />
-      </div>
-    </div>
-  );
-}
-
 function meta(j: RankedJob, m: { hidden: string; ago: (d: number) => string }) {
   const days = daysSince(j.postedAt);
   return [j.company || m.hidden, j.location, days !== null ? m.ago(days) : ''].filter(Boolean).join('  ·  ');
@@ -284,22 +294,24 @@ function Row({ j, onOpen, saved, onSave }: { j: RankedJob; onOpen: () => void; s
   const m = useT(jobsMessages);
   const locale = useLocale();
   const salary = salaryText(j, locale);
-  const facts = [m.modes[j.workMode], m.seniority[j.seniority], j.employmentType !== 'full-time' ? m.types[j.employmentType] : '', m.cat[j.category]].filter(Boolean);
+  const facts = [m.modes[j.workMode], m.seniority[j.seniority], j.employmentType !== 'full-time' ? m.types[j.employmentType] : ''].filter(Boolean);
+  const tone = fieldTone(j.category);
   return (
     <div className="group relative grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-3 px-1 py-5 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:px-3">
-      <button type="button" onClick={onOpen} className="absolute inset-0 rounded-xl transition-colors hover:bg-white" aria-label={j.title} />
+      <button type="button" onClick={onOpen} className="peer absolute inset-0 rounded-xl transition-colors hover:bg-white" aria-label={j.title} />
+      <span aria-hidden className="pointer-events-none absolute inset-y-4 left-0 w-[3px] origin-top scale-y-0 rounded-full bg-cobalt transition-transform duration-300 peer-hover:scale-y-100" />
       <span className="pointer-events-none relative"><Logo j={j} /></span>
       <div className="pointer-events-none relative min-w-0">
-        <p className="text-[16.5px] font-bold leading-snug tracking-[-0.01em] group-hover:underline group-hover:decoration-line group-hover:underline-offset-4">{j.title}</p>
+        <p className="text-[16.5px] font-bold leading-snug tracking-[-0.01em] transition-colors group-hover:text-cobalt">{j.title}</p>
         <p className="mt-1 truncate text-[13.5px] text-ink-2">{meta(j, m)}</p>
-        <p className="mt-1.5 text-[13px] text-mute">{facts.join(', ')}</p>
+        <p className="mt-1.5 text-[13px] text-mute"><span className={cn('font-bold', tone.text)}>{m.cat[j.category]}</span>{facts.length ? ` · ${facts.join(', ')}` : ''}</p>
         {j.match?.reasons[0] && <p className="mt-2 text-[13px] text-ink-2">{j.match.reasons.slice(0, 2).join('. ')}.</p>}
       </div>
       <div className="relative col-span-2 flex items-center justify-between gap-5 sm:col-span-1 sm:flex-col sm:items-end sm:justify-start">
         <p className={cn('pointer-events-none text-[14.5px] tabular-nums', salary ? 'font-bold text-ink' : 'text-mute')}>{salary ?? '—'}</p>
         <div className="flex items-center gap-3">
-          {j.match && <span className="pointer-events-none"><MatchMeter value={j.match.score} label={m.match} /></span>}
-          <button type="button" onClick={onSave} aria-label={saved ? m.saved : m.save} title={saved ? m.saved : m.save} className={cn('grid size-9 place-items-center rounded-lg border transition-colors', saved ? 'border-ink bg-ink text-white' : 'border-line bg-white text-ink-2 hover:border-ink')}>
+          {j.match && <span className="pointer-events-none"><Meter value={j.match.score} label={m.match} size="sm" /></span>}
+          <button type="button" onClick={onSave} aria-label={saved ? m.saved : m.save} title={saved ? m.saved : m.save} className={cn('grid size-9 place-items-center rounded-lg border transition-colors', saved ? 'border-cobalt bg-cobalt text-white' : 'border-line bg-white text-ink-2 hover:border-cobalt hover:text-cobalt')}>
             {saved ? <BookmarkCheck size={16} /> : <Bookmark size={16} />}
           </button>
         </div>
@@ -332,20 +344,21 @@ function Picks({ data, onOpen, toProfile }: { data: ForYou | null | 'none'; onOp
         {data.best.slice(0, 6).map((j, i) => (
           <motion.button
             key={j.id} type="button" onClick={() => onOpen(j)}
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5, delay: 0.05 * i }}
-            className="group flex flex-col bg-white p-5 text-left transition-colors hover:bg-cloud/60"
+            initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: EASE, delay: 0.05 * i }}
+            className="group relative flex flex-col bg-white p-5 pt-6 text-left transition-colors hover:bg-cloud/60"
           >
+            <motion.span aria-hidden className={cn('absolute inset-x-0 top-0 h-1 origin-left', fieldTone(j.category).bar)} initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.8, ease: EASE, delay: 0.2 + 0.06 * i }} />
             <div className="flex items-start gap-3">
               <Logo j={j} size={40} />
               <div className="min-w-0 flex-1">
-                <p className="line-clamp-2 text-[15.5px] font-bold leading-snug">{j.title}</p>
+                <p className="line-clamp-2 text-[15.5px] font-bold leading-snug transition-colors group-hover:text-cobalt">{j.title}</p>
                 <p className="mt-0.5 truncate text-[13px] text-mute">{j.company || m.hidden}, {j.location}</p>
               </div>
             </div>
             <p className="mt-3 line-clamp-2 text-[13px] text-ink-2">{j.match?.reasons[0]}</p>
             <div className="mt-auto flex items-end justify-between gap-3 pt-5">
               <span className="text-[13.5px] font-bold tabular-nums">{salaryText(j, locale) ?? ''}</span>
-              {j.match && <MatchMeter value={j.match.score} label={m.match} />}
+              {j.match && <Meter value={j.match.score} label={m.match} size="sm" delay={0.3 + 0.06 * i} />}
             </div>
           </motion.button>
         ))}
@@ -362,10 +375,13 @@ function Picks({ data, onOpen, toProfile }: { data: ForYou | null | 'none'; onOp
               const days = daysSince(j.postedAt);
               return (
                 <li key={j.id}>
-                  <button type="button" onClick={() => onOpen(j)} className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-4 py-3 text-left hover:bg-white sm:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_auto_auto] sm:px-2">
-                    <span className="truncate text-[14.5px] font-bold">{j.title}</span>
+                  <button type="button" onClick={() => onOpen(j)} className="group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-4 py-3 text-left transition-colors hover:bg-white sm:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_auto_96px_auto] sm:px-2">
+                    <span className="truncate text-[14.5px] font-bold transition-colors group-hover:text-coral-deep">{j.title}</span>
                     <span className="hidden truncate text-[13.5px] text-ink-2 sm:block">{j.company || m.hidden}, {j.location}</span>
                     <span className="hidden whitespace-nowrap text-[13px] text-mute sm:block">{days !== null ? m.ago(days) : ''} · {m.sources(j.sources.length)}</span>
+                    <span aria-hidden className="hidden h-1.5 overflow-hidden rounded-full bg-coral-soft sm:block">
+                      <motion.span className="block h-full rounded-full bg-coral" initial={{ width: 0 }} whileInView={{ width: `${Math.max(8, Math.min(100, j.hot))}%` }} viewport={{ once: true }} transition={{ duration: 0.9, ease: EASE }} />
+                    </span>
                     <span className="whitespace-nowrap text-right text-[13.5px] font-bold tabular-nums">{salaryText(j, locale) ?? ''}</span>
                   </button>
                 </li>
@@ -417,8 +433,9 @@ function JobDrawer({ job, onClose, saved, onSave }: { job: RankedJob | null; onC
             initial={reduce ? { opacity: 0 } : { x: '100%' }} animate={reduce ? { opacity: 1 } : { x: 0 }} exit={reduce ? { opacity: 0 } : { x: '100%' }}
             transition={{ type: 'spring', stiffness: 280, damping: 34 }}
             onClick={(e) => e.stopPropagation()}
-            className="flex h-full w-full max-w-[620px] flex-col border-l border-line bg-white"
+            className="relative flex h-full w-full max-w-[620px] flex-col border-l border-line bg-white"
           >
+            <motion.span aria-hidden className={cn('absolute inset-x-0 top-0 z-10 h-1.5 origin-left', fieldTone(job.category).bar)} initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.8, ease: EASE, delay: 0.15 }} />
             <div className="flex-none border-b border-line px-6 pb-6 pt-6 sm:px-9">
               <div className="flex items-start justify-between gap-4">
                 <Logo j={job} size={52} />
@@ -432,24 +449,24 @@ function JobDrawer({ job, onClose, saved, onSave }: { job: RankedJob | null; onC
             </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-7 sm:px-9" data-lenis-prevent>
-              <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
+              <motion.dl initial="h" animate="s" variants={{ s: { transition: { staggerChildren: 0.04, delayChildren: 0.15 } } }} className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
                 {facts.map(([k, v]) => (
-                  <div key={k}>
+                  <motion.div key={k} variants={{ h: { opacity: 0, y: 8 }, s: { opacity: 1, y: 0, transition: { duration: 0.4, ease: EASE } } }}>
                     <dt className="text-[12px] text-mute">{k}</dt>
-                    <dd className="mt-0.5 text-[14.5px] font-bold tabular-nums">{v}</dd>
-                  </div>
+                    <dd className={cn('mt-0.5 text-[14.5px] font-bold tabular-nums', k === m.categories && fieldTone(job.category).text)}>{v}</dd>
+                  </motion.div>
                 ))}
-              </dl>
+              </motion.dl>
 
               {job.match && (
                 <section className="mt-8 border-t border-line pt-6">
                   <div className="flex items-end justify-between gap-6">
                     <p className="text-[15px] font-bold">{m.whyTitle}</p>
-                    <p className="text-[32px] font-bold leading-none tracking-[-0.03em] tabular-nums">{job.match.score}<span className="text-[16px] text-mute">%</span></p>
+                    <p className="text-[32px] font-bold leading-none tracking-[-0.03em] tabular-nums text-cobalt">{job.match.score}<span className="text-[16px] text-mute">%</span></p>
                   </div>
-                  <div className="mt-3 h-[3px] overflow-hidden rounded-full bg-line"><motion.div className="h-full bg-ink" initial={{ width: 0 }} animate={{ width: `${job.match.score}%` }} transition={{ duration: 0.9, ease: EASE }} /></div>
+                  <div className="mt-3 h-1 overflow-hidden rounded-full bg-line"><motion.div className="h-full rounded-full bg-cobalt" initial={{ width: 0 }} animate={{ width: `${job.match.score}%` }} transition={{ duration: 0.9, ease: EASE, delay: 0.2 }} /></div>
                   <ul className="mt-4 space-y-1.5">
-                    {job.match.reasons.map((r) => <li key={r} className="flex items-start gap-2.5 text-[14px] text-ink-2"><Check size={15} className="mt-0.5 flex-none text-ink" /> {r}</li>)}
+                    {job.match.reasons.map((r) => <li key={r} className="flex items-start gap-2.5 text-[14px] text-ink-2"><Check size={15} strokeWidth={2.5} className="mt-0.5 flex-none text-teal" /> {r}</li>)}
                   </ul>
                   {(job.match.matchedSkills.length > 0 || job.match.missingSkills.length > 0) && (
                     <div className="mt-6 grid gap-6 sm:grid-cols-2">
@@ -470,13 +487,13 @@ function JobDrawer({ job, onClose, saved, onSave }: { job: RankedJob | null; onC
             </div>
 
             <div className="flex flex-none gap-2 border-t border-line p-4 sm:px-9">
-              <a href={job.url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-ink px-6 text-[14.5px] font-bold text-white transition-colors hover:bg-cobalt">
+              <a href={job.url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-cobalt px-6 text-[14.5px] font-bold text-white transition-colors hover:bg-cobalt-deep">
                 {m.apply} <ArrowUpRight size={17} />
               </a>
               <button type="button" onClick={tailor} className="inline-flex h-12 flex-[1.35] items-center justify-center whitespace-nowrap rounded-xl border border-line px-5 text-[14px] font-bold transition-colors hover:border-ink">
                 {m.tailor}
               </button>
-              <button type="button" onClick={onSave} aria-label={saved ? m.saved : m.save} title={saved ? m.saved : m.save} className={cn('grid size-12 flex-none place-items-center rounded-xl border transition-colors', saved ? 'border-ink bg-ink text-white' : 'border-line hover:border-ink')}>
+              <button type="button" onClick={onSave} aria-label={saved ? m.saved : m.save} title={saved ? m.saved : m.save} className={cn('grid size-12 flex-none place-items-center rounded-xl border transition-colors', saved ? 'border-cobalt bg-cobalt text-white' : 'border-line hover:border-cobalt hover:text-cobalt')}>
                 {saved ? <BookmarkCheck size={18} /> : <Bookmark size={18} />}
               </button>
             </div>
@@ -509,11 +526,11 @@ function FilterGroup({ title, children }: { title: string; children: React.React
 function Option({ on, label, count, onClick, radio }: { on: boolean; label: string; count?: number; onClick: () => void; radio?: boolean }) {
   if (count === 0) return null;
   return (
-    <button type="button" onClick={onClick} role={radio ? 'radio' : 'checkbox'} aria-checked={on} className="flex w-full items-center gap-2.5 py-1.5 text-left text-[14px]">
-      <span className={cn('grid size-4 flex-none place-items-center border transition-colors', radio ? 'rounded-full' : 'rounded-[4px]', on ? 'border-ink bg-ink text-white' : 'border-mute/50')}>
+    <button type="button" onClick={onClick} role={radio ? 'radio' : 'checkbox'} aria-checked={on} className="group flex w-full items-center gap-2.5 py-1.5 text-left text-[14px]">
+      <span className={cn('grid size-4 flex-none place-items-center border transition-colors', radio ? 'rounded-full' : 'rounded-[4px]', on ? 'border-cobalt bg-cobalt text-white' : 'border-mute/50 group-hover:border-ink')}>
         {on && <Check size={10} strokeWidth={4} />}
       </span>
-      <span className={cn('flex-1', on ? 'font-bold text-ink' : 'text-ink-2 hover:text-ink')}>{label}</span>
+      <span className={cn('flex-1 transition-colors', on ? 'font-bold text-cobalt' : 'text-ink-2 group-hover:text-ink')}>{label}</span>
       {count !== undefined && <span className="text-[12.5px] tabular-nums text-mute">{count}</span>}
     </button>
   );

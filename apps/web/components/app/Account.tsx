@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowRight, Check, Copy, Download, Globe2, Loader2, Share2, Trash2, UserPlus, UserRound } from 'lucide-react';
+import { ArrowRight, Check, Copy, Download, Loader2, Share2, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Field } from '@/components/editor/fields';
 import { api } from '@/lib/client/api';
@@ -132,7 +132,6 @@ function ProfileLink({ m }: { m: M }) {
   const to = useHref();
   return (
     <Link href={to('profile')} className={cn(card, 'group flex items-start gap-5 transition-shadow hover:shadow-lift')}>
-      <span className="grid size-11 flex-none place-items-center rounded-xl bg-violet-soft text-violet-deep"><UserRound size={19} /></span>
       <span className="min-w-0">
         <span className="block text-xl font-bold tracking-[-0.02em]">{m.profileTitle}</span>
         <span className="mt-1 block font-body text-[14px] leading-relaxed text-mute">{m.profileText}</span>
@@ -156,7 +155,6 @@ function CountryCard({ m, initial }: { m: M; initial: string }) {
   return (
     <div className={card}>
       <div className="flex items-start gap-5">
-        <span className="grid size-11 flex-none place-items-center rounded-xl bg-teal-soft text-teal-deep"><Globe2 size={19} /></span>
         <div className="min-w-0 flex-1">
           <h2 className="text-xl font-bold tracking-[-0.02em]">{m.countryTitle}</h2>
           <p className="mt-1 font-body text-[14px] leading-relaxed text-mute">{m.countryText}</p>
@@ -189,7 +187,6 @@ function CreditsCard({ m, credits }: { m: M; credits: number }) {
         {isUnlimited(credits) ? m.unlimitedText : `${m.creditsCount(credits)} ${m.creditsText}`}
       </p>
       <Link href={to('pricing')} className="mt-6 inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-[14px] font-bold text-ink transition-colors hover:bg-saffron">{m.buy} <ArrowRight size={15} /></Link>
-      <div aria-hidden className="pointer-events-none absolute -right-10 -top-10 size-40 rounded-full border-[18px] border-white/10" />
     </div>
   );
 }
@@ -222,7 +219,7 @@ function ReferralCard({ m, referral }: { m: M; referral: Referral }) {
   return (
     <div className={cn(card, 'grid gap-8 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]')}>
       <div>
-        <span className="grid size-11 place-items-center rounded-xl bg-saffron-soft text-saffron-deep"><UserPlus size={19} /></span>
+        
         <h2 className="mt-5 text-xl font-bold tracking-[-0.02em]">{m.refTitle(referral.reward)}</h2>
         <p className="mt-1 max-w-lg font-body text-[14px] leading-relaxed text-mute">{m.refText(referral.reward)}</p>
 
@@ -249,8 +246,8 @@ function ReferralCard({ m, referral }: { m: M; referral: Referral }) {
         )}
       </div>
       <div className="grid grid-cols-2 gap-3 self-end">
-        <Stat label={m.invited} value={referral.invited} tone="bg-violet-soft text-violet-deep" />
-        <Stat label={m.earned} value={referral.rewarded * referral.reward} tone="bg-teal-soft text-teal-deep" />
+        <Stat label={m.invited} value={referral.invited} tone="text-violet" />
+        <Stat label={m.earned} value={referral.rewarded * referral.reward} tone="text-teal" />
       </div>
     </div>
   );
@@ -258,9 +255,9 @@ function ReferralCard({ m, referral }: { m: M; referral: Referral }) {
 
 function Stat({ label, value, tone }: { label: string; value: number; tone: string }) {
   return (
-    <div className={cn('rounded-2xl p-5', tone)}>
-      <p className="text-4xl font-black tabular-nums tracking-[-0.04em]">{value}</p>
-      <p className="mt-1 text-[13px] font-bold opacity-80">{label}</p>
+    <div className="rounded-2xl border border-line p-5">
+      <p className={cn('text-4xl font-bold tabular-nums tracking-[-0.04em]', tone)}>{value}</p>
+      <p className="mt-1 text-[13px] font-bold text-mute">{label}</p>
     </div>
   );
 }

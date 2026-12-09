@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowRight, Copy, FileUp, Mail, MoreHorizontal, PenLine, Target, Trash2, Unlock, UserRound } from 'lucide-react';
+import { ArrowRight, Copy, FileUp, Mail, MoreHorizontal, PenLine, Target, Trash2, Unlock } from 'lucide-react';
+import { Meter, type MeterTone } from './Meter';
 import { ScaledDocument } from '@/components/cv/ScaledDocument';
 import { TemplateThumb } from '@/components/cv/TemplateThumb';
 import { runChecks, score } from '@/components/editor/CheckPanel';
@@ -131,17 +132,17 @@ export function Documents({ firstName, items, applications, profile }: { firstNa
       </motion.p>
 
       <motion.div initial="h" animate="s" variants={{ s: { transition: { staggerChildren: 0.06, delayChildren: 0.15 } } }} className="mt-10 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Action href={to('create')} icon={<PenLine size={19} />} tone="bg-cobalt text-white" title={m.actions.newCv[0]} sub={m.actions.newCv[1]} dark />
-        <Action href={`${to('create')}?da=file`} icon={<FileUp size={19} />} tone="bg-teal-soft text-teal-deep" title={m.actions.import[0]} sub={m.actions.import[1]} />
-        <Action href={to('tailor')} icon={<Target size={19} />} tone="bg-coral-soft text-coral-deep" title={m.actions.tailor[0]} sub={m.actions.tailor[1]} />
-        <Action href={to('letters')} icon={<Mail size={19} />} tone="bg-violet-soft text-violet-deep" title={m.actions.letter[0]} sub={m.actions.letter[1]} />
+        <Action href={to('create')} icon={<PenLine size={20} />} tone="cobalt" title={m.actions.newCv[0]} sub={m.actions.newCv[1]} dark />
+        <Action href={`${to('create')}?da=file`} icon={<FileUp size={20} />} tone="teal" title={m.actions.import[0]} sub={m.actions.import[1]} />
+        <Action href={to('tailor')} icon={<Target size={20} />} tone="coral" title={m.actions.tailor[0]} sub={m.actions.tailor[1]} />
+        <Action href={to('letters')} icon={<Mail size={20} />} tone="violet" title={m.actions.letter[0]} sub={m.actions.letter[1]} />
       </motion.div>
 
       <ProfileCard m={m} profile={profile} />
 
       {latest && latestScore < 80 && (
         <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4, ease: EASE, duration: 0.6 }} className="mt-6 flex flex-wrap items-center gap-5 rounded-3xl bg-white p-5 shadow-card">
-          <Ring value={latestScore} />
+          <Meter value={latestScore} tone={latestScore >= 55 ? 'saffron' : 'coral'} delay={0.5} />
           <div className="min-w-0 flex-1">
             <p className="text-[15px] font-bold">{m.nudge(latest.title, latestScore)}</p>
             <p className="mt-0.5 font-body text-[14px] text-mute">{m.nudgeText}</p>
@@ -162,15 +163,17 @@ export function Documents({ firstName, items, applications, profile }: { firstNa
   );
 }
 
-function Action({ href, icon, tone, title, sub, dark }: { href: string; icon: React.ReactNode; tone: string; title: string; sub: string; dark?: boolean }) {
+const TEXT: Record<Exclude<MeterTone, 'ink'>, string> = { cobalt: 'text-cobalt', teal: 'text-teal', coral: 'text-coral', violet: 'text-violet', saffron: 'text-saffron-deep' };
+const RULE: Record<Exclude<MeterTone, 'ink'>, string> = { cobalt: 'bg-cobalt', teal: 'bg-teal', coral: 'bg-coral', violet: 'bg-violet', saffron: 'bg-saffron' };
+
+function Action({ href, icon, tone, title, sub, dark }: { href: string; icon: React.ReactNode; tone: Exclude<MeterTone, 'ink'>; title: string; sub: string; dark?: boolean }) {
   return (
     <motion.div variants={{ h: { opacity: 0, y: 18 }, s: { opacity: 1, y: 0, transition: { duration: 0.6, ease: EASE } } }}>
-      <Link href={href} className={cn('group flex h-full items-center gap-4 rounded-2xl p-4 transition-[box-shadow,transform] duration-300 hover:-translate-y-0.5', dark ? 'bg-ink text-white hover:shadow-lift' : 'bg-white shadow-card hover:shadow-lift')}>
-        <span className={cn('grid size-11 flex-none place-items-center rounded-xl', tone)}>{icon}</span>
-        <span className="min-w-0">
-          <span className="block text-[15px] font-bold">{title}</span>
-          <span className={cn('block truncate text-[13px]', dark ? 'text-white/60' : 'text-mute')}>{sub}</span>
-        </span>
+      <Link href={href} className={cn('group relative flex h-full flex-col overflow-hidden rounded-2xl p-5 transition-[box-shadow,transform] duration-300 hover:-translate-y-0.5', dark ? 'bg-ink text-white hover:shadow-lift' : 'bg-white shadow-card hover:shadow-lift')}>
+        <span className={cn('transition-transform duration-500 group-hover:-translate-y-0.5', dark ? 'text-white' : TEXT[tone])}>{icon}</span>
+        <span className="mt-6 block text-[15.5px] font-bold leading-tight">{title}</span>
+        <span className={cn('mt-1 block truncate text-[13px]', dark ? 'text-white/60' : 'text-mute')}>{sub}</span>
+        <span aria-hidden className={cn('absolute inset-x-0 bottom-0 h-[3px] origin-left scale-x-0 transition-transform duration-500 ease-out group-hover:scale-x-100', RULE[tone])} />
       </Link>
     </motion.div>
   );
@@ -182,26 +185,16 @@ function ProfileCard({ m, profile }: { m: M; profile: ProfileData }) {
   const pct = Math.round(profileCompleteness(profile).ratio * 100);
   if (has && pct >= 100) return null;
   return (
-    <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35, ease: EASE, duration: 0.6 }} className={cn('mt-6 flex flex-wrap items-center gap-5 rounded-3xl p-5', has ? 'bg-white shadow-card' : 'bg-violet text-white shadow-[0_24px_50px_-24px_rgb(108_76_255/0.8)]')}>
-      {has ? <Ring value={pct} /> : <span className="grid size-14 flex-none place-items-center rounded-2xl bg-white/15"><UserRound size={24} /></span>}
+    <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35, ease: EASE, duration: 0.6 }} className="mt-6 flex flex-wrap items-center gap-6 rounded-2xl bg-white p-5 shadow-card">
+      {has && <Meter value={pct} tone="violet" delay={0.5} />}
       <div className="min-w-0 flex-1">
-        <p className="text-[15px] font-bold">{has ? m.profile.title(pct) : m.profile.startTitle}</p>
-        <p className={cn('mt-0.5 max-w-xl font-body text-[14px]', has ? 'text-mute' : 'text-white/75')}>{has ? m.profile.text : m.profile.startText}</p>
+        <p className="text-[15.5px] font-bold">{has ? m.profile.title(pct) : m.profile.startTitle}</p>
+        <p className="mt-0.5 max-w-xl font-body text-[14px] text-mute">{has ? m.profile.text : m.profile.startText}</p>
       </div>
-      <Link href={to('profile')} className={cn('inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-[13.5px] font-bold', has ? 'bg-ink text-white hover:bg-ink-2' : 'bg-white text-ink hover:bg-saffron')}>
-        {has ? m.profile.open : m.profile.start} <ArrowRight size={15} />
+      <Link href={to('profile')} className="group inline-flex items-center gap-1.5 rounded-full bg-violet px-5 py-2.5 text-[13.5px] font-bold text-white transition-colors hover:bg-violet-deep">
+        {has ? m.profile.open : m.profile.start} <ArrowRight size={15} className="transition-transform group-hover:translate-x-0.5" />
       </Link>
     </motion.div>
-  );
-}
-
-function Ring({ value }: { value: number }) {
-  const tone = value >= 80 ? 'var(--color-teal)' : value >= 55 ? 'var(--color-saffron)' : 'var(--color-coral)';
-  return (
-    <span className="relative grid size-14 place-items-center">
-      <svg viewBox="0 0 40 40" className="absolute inset-0 -rotate-90"><circle cx="20" cy="20" r="16" fill="none" stroke="var(--color-cloud)" strokeWidth="4" /><motion.circle cx="20" cy="20" r="16" fill="none" stroke={tone} strokeWidth="4" strokeLinecap="round" pathLength={100} strokeDasharray="100 100" initial={{ strokeDashoffset: 100 }} animate={{ strokeDashoffset: 100 - value }} transition={{ duration: 1.1, ease: EASE, delay: 0.5 }} /></svg>
-      <span className="text-[13px] font-black">{value}</span>
-    </span>
   );
 }
 
@@ -232,9 +225,6 @@ function DocCard({ m, it, i }: { m: M; it: DocItem; i: number }) {
           <span className="absolute inset-x-3 bottom-3 flex translate-y-2 items-center justify-center gap-1.5 rounded-xl bg-ink/90 py-2.5 text-[13px] font-bold text-white opacity-0 backdrop-blur transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100">
             <PenLine size={14} /> {m.edit}
           </span>
-          {it.kind === 'tailored' && it.matchScore != null && (
-            <span className="absolute left-5 top-5 rounded-full bg-coral px-2.5 py-1 text-[11.5px] font-bold text-white shadow-card">{m.match(it.matchScore)}</span>
-          )}
         </div>
       </Link>
       <div className="mt-3 flex items-start gap-2 px-1">
@@ -248,6 +238,7 @@ function DocCard({ m, it, i }: { m: M; it: DocItem; i: number }) {
             {it.unlocked && <Unlock size={12} className="text-teal-deep" aria-label={m.unlocked} />}
             {m.edited(when(it.updatedAt, locale, m.justNow))}
           </p>
+          {it.kind === 'tailored' && it.matchScore != null && <p className="mt-0.5 text-[12.5px] font-bold text-coral-deep">{m.match(it.matchScore)}</p>}
         </div>
         <div className="relative">
           <button type="button" onClick={() => { setMenu((m) => !m); setConfirm(false); }} className="grid size-8 place-items-center rounded-full text-mute hover:bg-white hover:text-ink" aria-label={m.more} aria-expanded={menu}><MoreHorizontal size={18} /></button>

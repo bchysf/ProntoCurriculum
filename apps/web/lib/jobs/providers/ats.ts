@@ -100,6 +100,9 @@ export type BoardLoader = (board: Board, signal: AbortSignal) => Promise<AtsPost
 const BOARD_TTL = 30 * 60_000;
 const LOAD_TIMEOUT = 25_000;
 const CONCURRENCY = 6;
+/** How long a search waits for boards that are still downloading (cold
+    start) before answering with the ones already loaded. */
+export const ATS_WAIT = 2_500;
 
 const cache = feedCache<AtsPosting[]>(BOARD_TTL, BOARDS.length + 8);
 
@@ -160,7 +163,7 @@ export async function searchBoards(kind: AtsKind, loader: BoardLoader, p: Provid
   const loads = boards.map((b) => loadBoard(b, loader).catch(() => [] as AtsPosting[]));
   const done: AtsPosting[][] = [];
   loads.forEach((l) => l.then((v) => done.push(v)));
-  await Promise.race([Promise.all(loads), aborted(signal)]);
+  await Promise.race([Promise.all(loads), aborted(signal), new Promise((r) => setTimeout(r, ATS_WAIT))]);
   if (done.length === 0 && signal.aborted) throw new Error(`${kind}: boards still loading`);
 
   const terms = queryTerms(p.q);

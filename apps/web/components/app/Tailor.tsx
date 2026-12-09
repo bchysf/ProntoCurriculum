@@ -212,19 +212,21 @@ export function Tailor({ resumes, preselect }: { resumes: TailorResume[]; presel
   );
 }
 
+/** What the analysis is doing now, over a bar that fills as it goes. */
 function Stepper({ stage }: { stage: number }) {
   const labels = useT(tailorMessages).stages;
+  const at = Math.min(stage, labels.length - 1);
   return (
-    <ol className="mt-8 flex flex-wrap items-center gap-2">
-      {labels.map((l, i) => (
-        <li key={l} className="flex items-center gap-2">
-          <span className={cn('inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[13px] font-bold transition-colors duration-500', i === stage ? 'bg-ink text-white' : i < stage ? 'bg-teal-soft text-teal-deep' : 'bg-white text-mute')}>
-            <span aria-hidden className={cn('size-1.5 rounded-full', i === stage ? 'bg-white' : 'bg-current')} /> {l}
-          </span>
-          {i < labels.length - 1 && <span className="h-px w-6 bg-line" />}
-        </li>
-      ))}
-    </ol>
+    <div className="mx-auto mt-8 w-full max-w-sm" aria-live="polite">
+      <AnimatePresence mode="wait">
+        <motion.p key={at} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.3, ease: EASE }} className="text-center text-[14px] font-bold">
+          {labels[at]}
+        </motion.p>
+      </AnimatePresence>
+      <div className="mt-3 h-1 overflow-hidden rounded-full bg-line">
+        <motion.div className="h-full rounded-full bg-cobalt" animate={{ width: `${((at + 1) / labels.length) * 100}%` }} transition={{ duration: 0.8, ease: EASE }} />
+      </div>
+    </div>
   );
 }
 
@@ -239,7 +241,7 @@ function Scanner() {
         {Array.from({ length: 11 }).map((_, j) => <div key={j} className={cn('mt-2.5 h-1.5 rounded', j % 4 === 0 ? 'bg-coral/50' : 'bg-ink/10')} style={{ width: `${94 - ((j * 17) % 36)}%` }} />)}
       </div>
       {!reduce && (
-        <motion.div className="absolute inset-x-0 h-12 bg-gradient-to-b from-transparent via-cobalt/15 to-transparent" initial={{ top: '-20%' }} animate={{ top: ['-20%', '100%'] }} transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }} />
+        <motion.div className="absolute inset-x-0 h-[2px] bg-cobalt" initial={{ top: '0%' }} animate={{ top: ['0%', '100%', '0%'] }} transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }} />
       )}
     </div>
   );
@@ -349,38 +351,37 @@ function ScoreRing({ value }: { value: number }) {
   const reduce = useReducedMotion();
   const mv = useMotionValue(0);
   const shown = useTransform(mv, (v) => Math.round(v));
-  const offset = useTransform(mv, (v) => 100 - v);
+  const width = useTransform(mv, (v) => `${v}%`);
   useEffect(() => {
     const c = animate(mv, value, { duration: reduce ? 0 : 1.6, ease: EASE, delay: reduce ? 0 : 0.2 });
     return () => c.stop();
   }, [mv, value, reduce]);
-  const tone = value >= 75 ? 'var(--color-teal)' : value >= 50 ? 'var(--color-saffron)' : 'var(--color-coral)';
+  const bar = value >= 75 ? 'bg-teal' : value >= 50 ? 'bg-saffron' : 'bg-coral';
   return (
-    <span className="relative grid size-44 place-items-center" role="img" aria-label={m.scoreLabel(value)}>
-      <svg viewBox="0 0 40 40" className="absolute inset-0 -rotate-90">
-        <circle cx="20" cy="20" r="17" fill="none" stroke="var(--color-cloud)" strokeWidth="3" />
-        <motion.circle cx="20" cy="20" r="17" fill="none" stroke={tone} strokeWidth="3" strokeLinecap="round" pathLength={100} strokeDasharray="100 100" style={{ strokeDashoffset: offset }} />
-      </svg>
-      <span className="flex items-baseline">
-        <motion.span className="text-5xl font-black tabular-nums tracking-[-0.04em]">{shown}</motion.span>
-        <span className="text-xl font-bold text-mute">%</span>
-      </span>
-    </span>
+    <div className="w-44" role="img" aria-label={m.scoreLabel(value)}>
+      <p className="flex items-baseline">
+        <motion.span className="text-6xl font-bold tabular-nums leading-none tracking-[-0.05em]">{shown}</motion.span>
+        <span className="text-2xl font-bold text-mute">%</span>
+      </p>
+      <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-line">
+        <motion.div className={cn('h-full rounded-full', bar)} style={{ width }} />
+      </div>
+    </div>
   );
 }
 
 function KeywordGroup({ title, items, tone, empty }: { title: string; items: string[]; tone: 'teal' | 'coral'; empty: string }) {
   return (
     <div>
-      <p className="flex items-center gap-2 text-[14px] font-bold">
-        <span className={cn('size-2 rounded-full', tone === 'teal' ? 'bg-teal' : 'bg-coral')} />
-        {title} <span className="font-medium text-mute">{items.length}</span>
+      <p className="flex items-baseline justify-between gap-2 border-b border-line pb-2 text-[14px] font-bold">
+        {title} <span className="tabular-nums text-mute">{items.length}</span>
       </p>
       {items.length ? (
-        <motion.ul initial="h" animate="s" variants={{ s: { transition: { staggerChildren: 0.035, delayChildren: 0.4 } } }} className="mt-3 flex flex-wrap gap-1.5">
+        <motion.ul initial="h" animate="s" variants={{ s: { transition: { staggerChildren: 0.03, delayChildren: 0.4 } } }} className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5">
           {items.map((k) => (
-            <motion.li key={k} variants={{ h: { opacity: 0, scale: 0.7 }, s: { opacity: 1, scale: 1, transition: { duration: 0.35, ease: EASE } } }} className={cn('inline-flex items-center gap-1 rounded-full py-1 pl-2 pr-3 text-[13px] font-bold', tone === 'teal' ? 'bg-teal-soft text-teal-deep' : 'bg-coral-soft text-coral-deep')}>
-              {tone === 'teal' ? <Check size={13} /> : <Minus size={13} />}{k}
+            <motion.li key={k} variants={{ h: { opacity: 0, x: -6 }, s: { opacity: 1, x: 0, transition: { duration: 0.35, ease: EASE } } }} className="flex items-start gap-2 text-[13.5px]">
+              {tone === 'teal' ? <Check size={14} strokeWidth={2.5} className="mt-0.5 flex-none text-teal" /> : <Minus size={14} strokeWidth={2.5} className="mt-0.5 flex-none text-coral" />}
+              <span className={tone === 'teal' ? 'text-ink' : 'font-bold text-ink'}>{k}</span>
             </motion.li>
           ))}
         </motion.ul>

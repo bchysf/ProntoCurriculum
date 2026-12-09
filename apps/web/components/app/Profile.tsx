@@ -341,7 +341,7 @@ function Importer({ labels, flush, onMerged, onError }: {
 function SaveBadge({ state, labels }: { state: Save; labels: Record<Save, string> }) {
   const look: Record<Save, [React.ReactNode, string]> = {
     saved: [<Check key="i" size={13} strokeWidth={3} />, 'text-teal-deep'],
-    dirty: [<span key="i" className="size-1.5 rounded-full bg-mute" />, 'text-mute'],
+    dirty: [null, 'text-mute'],
     saving: [<Loader2 key="i" size={13} className="animate-spin" />, 'text-mute'],
     error: [<CloudOff key="i" size={13} />, 'text-coral-deep'],
     conflict: [<CloudOff key="i" size={13} />, 'text-saffron-deep'],

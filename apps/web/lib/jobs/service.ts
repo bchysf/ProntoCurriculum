@@ -10,9 +10,10 @@ import type { Job, JobCountry, RankedJob, SearchResponse } from './types';
 type Ctx = { ip: string; userAgent: string };
 type Cand = { candidate: Candidate; country: JobCountry } | null;
 
-export async function runSearch(url: string, ctx: Ctx, cand: Cand): Promise<SearchResponse & { country: string }> {
+export async function runSearch(url: string, ctx: Ctx, cand: Cand, preset?: { q: string; country: JobCountry }): Promise<SearchResponse & { country: string }> {
   const q = parseQuery(url);
-  const country = q.country ?? cand?.country ?? defaultCountry(q.locale);
+  if (preset) { q.q = preset.q; q.where = ''; q.page = 1; }
+  const country = preset?.country ?? q.country ?? cand?.country ?? defaultCountry(q.locale);
   const { jobs, providers } = await searchJobs({ q: q.q, where: q.where, country, page: q.page }, ctx);
   const filtered = applyFilters(jobs, q.filters);
   const sort = q.sort === 'match' && !cand ? 'hot' : q.sort;
@@ -37,6 +38,9 @@ export async function runForYou(url: string, ctx: Ctx, cand: NonNullable<Cand>) 
   const byId = new Map<string, Job>();
   for (const r of results) for (const j of r.jobs) if (!byId.has(j.id)) byId.set(j.id, j);
   const ranked: RankedJob[] = rank([...byId.values()], { ...cand.candidate, country }, q.locale, 'match');
+  // The first page of results for the main title, from the same (cached)
+  // search, so the page needs one request instead of two in a row.
+  const initial = await runSearch(url, ctx, { candidate: cand.candidate, country }, { q: queries[0] ?? '', country });
   const good = ranked.filter((j) => (j.match?.score ?? 0) >= 45);
   return {
     country,
@@ -44,6 +48,7 @@ export async function runForYou(url: string, ctx: Ctx, cand: NonNullable<Cand>) 
     skills: cand.candidate.skills.slice(0, 20),
     best: good.slice(0, 12),
     hot: [...good].sort((a, b) => b.hot - a.hot).slice(0, 8),
+    initial,
   };
 }
 

@@ -2,21 +2,31 @@ import 'server-only';
 
 import type { Facets, Job, ProviderResult, SearchParams } from './types';
 import { classify } from './classify';
-import { EMPLOYER_SOURCES, providersFor, type Provider } from './providers';
+import { EMPLOYER_SOURCES, providersFor, warmProviders, type Provider } from './providers';
+import { ATS_WAIT } from './providers/ats';
 import { fold } from './text';
 
 /* Runs every provider serving the country in parallel, classifies, merges
    duplicates, drops stale postings and caches the result for ten minutes. */
 
-const PROVIDER_TIMEOUT = 7_000;
+/* Answer within ~4s: a source that is slower is left out of this answer, and
+   the employer boards keep loading in the background for the next one. */
+const PROVIDER_TIMEOUT = 4_000;
+
+// Start downloading the employer boards as soon as a server instance loads
+// this module, not when the first visitor searches.
+warmProviders();
 const MAX_AGE_DAYS = 60;
 const CACHE_TTL = 10 * 60_000;
+/** An answer given while some sources were still loading is kept briefly, so
+    the next visitor gets the complete one. */
+const PARTIAL_TTL = 45_000;
 const CACHE_MAX = 200;
 
 type Result = { jobs: Job[]; providers: ProviderResult[] };
 type Ctx = { ip: string; userAgent: string; signal?: AbortSignal };
 
-const cache = new Map<string, { at: number; promise: Promise<Result> }>();
+const cache = new Map<string, { at: number; ttl: number; promise: Promise<Result> }>();
 
 function cacheKey(p: SearchParams): string {
   const norm = (s: string) => fold(s).replace(/\s+/g, ' ').trim();
@@ -32,11 +42,16 @@ export async function searchJobs(p: SearchParams, ctx: Ctx): Promise<Result> {
   };
   const key = cacheKey(params);
   const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < CACHE_TTL) return hit.promise;
+  if (hit && Date.now() - hit.at < hit.ttl) return hit.promise;
 
   const promise = run(params, ctx);
+  const entry = { at: Date.now(), ttl: CACHE_TTL, promise };
   cache.delete(key);
-  cache.set(key, { at: Date.now(), promise });
+  cache.set(key, entry);
+  promise.then((r) => {
+    const partial = r.providers.some((p) => (!p.ok && /timed out|loading/.test(p.error ?? '')) || (EMPLOYER_SOURCES.has(p.provider) && p.ms >= ATS_WAIT - 100));
+    if (partial) entry.ttl = PARTIAL_TTL;
+  }, () => {});
   while (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
   // A failed run must not be served from cache.
   promise.catch(() => cache.get(key)?.promise === promise && cache.delete(key));
