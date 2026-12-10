@@ -514,6 +514,6 @@ export function classify(raw: RawJob): Job {
     skills,
     annualSalary: annualise(raw.salary),
     sources: [raw.source],
-    ...(/^(reed|smartrecruiters):/.test(raw.id) ? { fullTextId: raw.id } : {}),
+    ...(/^(reed|smartrecruiters|greenhouse|lever|ashby):/.test(raw.id) ? { fullTextId: raw.id } : {}),
   };
 }

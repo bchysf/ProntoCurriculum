@@ -135,7 +135,7 @@ export type BoardLoader = (board: Board, signal: AbortSignal) => Promise<AtsPost
 
 const BOARD_TTL = 30 * 60_000;
 const LOAD_TIMEOUT = 25_000;
-const CONCURRENCY = 10;
+const CONCURRENCY = 16;
 /** How long a search waits for boards that are still downloading (cold
     start) before answering with the ones already loaded. */
 export const ATS_WAIT = 2_500;

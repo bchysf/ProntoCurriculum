@@ -63,7 +63,7 @@ export async function search(p: ProviderInput, signal: AbortSignal): Promise<Raw
 
   const params = new URLSearchParams({
     locale_code: locale(p),
-    pagesize: '50',
+    page_size: '50',
     page: String(Math.max(1, p.page)),
     sort: 'relevance',
     user_ip: p.ip || '127.0.0.1',

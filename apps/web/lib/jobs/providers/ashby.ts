@@ -4,9 +4,9 @@ import type { JobCountry, RawJob, Salary } from '../types';
 import { countryCode, detectCountries } from '../geo';
 import { findSalaryInText, makeSalary } from '../salary';
 import { cleanLine, htmlToText } from '../text';
-import { sharedJson } from './sharedFeed';
-import { posting, searchBoards, warmBoards, type AtsPosting, type Board } from './ats';
-import { ALL_COUNTRIES, employmentFrom, isoDate, workModeFrom, type ProviderInput } from './shared';
+import { adExcerpt, sharedJson } from './sharedFeed';
+import { BOARDS, posting, searchBoards, warmBoards, type AtsPosting, type Board } from './ats';
+import { ALL_COUNTRIES, employmentFrom, fetchJson, isoDate, workModeFrom, type ProviderInput } from './shared';
 
 export const name = 'Ashby';
 export const countries = ALL_COUNTRIES;
@@ -40,8 +40,29 @@ function salaryOf(j: AshbyJob): Salary | null {
   return makeSalary(c.minValue, c.maxValue, c.currencyCode, INTERVAL[c.interval ?? ''] ?? null);
 }
 
+/** Only what load() reads, with the ad as text: the shared copy stays small. */
+const trim = (d: { jobs?: AshbyJob[] }): { jobs: AshbyJob[] } => ({
+  jobs: (d.jobs ?? []).filter((j) => j.isListed !== false).map((j) => ({
+    id: j.id, title: j.title, department: j.department, team: j.team, employmentType: j.employmentType, location: j.location,
+    secondaryLocations: j.secondaryLocations, address: j.address, publishedAt: j.publishedAt, isListed: j.isListed,
+    isRemote: j.isRemote, workplaceType: j.workplaceType, jobUrl: j.jobUrl, descriptionHtml: adExcerpt(j.descriptionHtml),
+    compensation: j.compensation ? { summaryComponents: j.compensation.summaryComponents } : undefined,
+  })),
+});
+
+const isBoard = (t: string) => BOARDS.some((b) => b.ats === 'ashby' && b.token === t);
+
+/** The whole ad, loaded when a job is opened (searches keep an excerpt).
+    Ashby has no public call for one posting, so this reads the board. */
+export async function fullText(id: string, signal: AbortSignal): Promise<string> {
+  const m = id.match(/^ashby:([\w-]{1,60}):([0-9a-f-]{36})$/i);
+  if (!m || !isBoard(m[1]!)) return '';
+  const d = await fetchJson<{ jobs?: AshbyJob[] }>(name, `https://api.ashbyhq.com/posting-api/job-board/${m[1]}`, { signal });
+  return htmlToText(d.jobs?.find((j) => j.id === m[2])?.descriptionHtml, 40_000);
+}
+
 async function load(board: Board, signal: AbortSignal): Promise<AtsPosting[]> {
-  const data = await sharedJson<{ jobs?: AshbyJob[] }>(name, `https://api.ashbyhq.com/posting-api/job-board/${board.token}?includeCompensation=true`, signal);
+  const data = await sharedJson<{ jobs?: AshbyJob[] }>(name, `https://api.ashbyhq.com/posting-api/job-board/${board.token}?includeCompensation=true`, signal, trim);
   return (data.jobs ?? [])
     .filter((j) => j.isListed !== false)
     .map((j) => {
