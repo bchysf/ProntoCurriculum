@@ -4,8 +4,9 @@ import type { RawJob } from '../types';
 import { detectCountries } from '../geo';
 import { findSalaryInText } from '../salary';
 import { cleanLine, htmlToText } from '../text';
+import { sharedJson } from './sharedFeed';
 import { posting, searchBoards, warmBoards, type AtsPosting, type Board } from './ats';
-import { ALL_COUNTRIES, fetchJson, isoDate, workModeFrom, type ProviderInput } from './shared';
+import { ALL_COUNTRIES, isoDate, workModeFrom, type ProviderInput } from './shared';
 
 export const name = 'Greenhouse';
 export const countries = ALL_COUNTRIES;
@@ -23,11 +24,7 @@ type GhJob = {
 };
 
 async function load(board: Board, signal: AbortSignal): Promise<AtsPosting[]> {
-  const data = await fetchJson<{ jobs?: GhJob[] }>(
-    name,
-    `https://boards-api.greenhouse.io/v1/boards/${board.token}/jobs?content=true`,
-    { signal },
-  );
+  const data = await sharedJson<{ jobs?: GhJob[] }>(name, `https://boards-api.greenhouse.io/v1/boards/${board.token}/jobs?content=true`, signal);
   return (data.jobs ?? []).map((j) => {
     const location = cleanLine(j.location?.name);
     const departments = (j.departments ?? []).map((d) => cleanLine(d.name).replace(/^\d+\s+/, '')).filter(Boolean);

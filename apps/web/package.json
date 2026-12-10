@@ -18,6 +18,7 @@
     "@sparticuz/chromium": "^158.0.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.110.1",
+    "@vercel/functions": "^3.12.2",
     "ai": "^7.1.1",
     "clsx": "catalog:",
     "docx": "^9.7.1",

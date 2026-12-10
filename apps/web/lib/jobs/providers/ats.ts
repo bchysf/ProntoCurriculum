@@ -3,6 +3,7 @@ import 'server-only';
 import type { JobCountry, RawJob, Salary } from '../types';
 import { detectCountries, isForeignLocation, isRemoteLocation, whereMatches } from '../geo';
 import { hasAllTerms, queryTerms, searchable } from '../text';
+import { waitUntil } from '@vercel/functions';
 import { aborted, feedCache, pageSlice, type ProviderInput } from './shared';
 
 /* Public job-board APIs of applicant tracking systems (Greenhouse, Lever,
@@ -134,14 +135,14 @@ export type BoardLoader = (board: Board, signal: AbortSignal) => Promise<AtsPost
 
 const BOARD_TTL = 30 * 60_000;
 const LOAD_TIMEOUT = 25_000;
-const CONCURRENCY = 6;
+const CONCURRENCY = 10;
 /** How long a search waits for boards that are still downloading (cold
     start) before answering with the ones already loaded. */
 export const ATS_WAIT = 2_500;
 
 const cache = feedCache<AtsPosting[]>(BOARD_TTL, BOARDS.length + 8);
 
-// A small semaphore so a cold start doesn't open 60 sockets at once.
+// A small semaphore so a cold start doesn't open 90 sockets at once.
 let active = 0;
 const queue: (() => void)[] = [];
 async function withSlot<T>(fn: () => Promise<T>): Promise<T> {
@@ -198,6 +199,9 @@ export async function searchBoards(kind: AtsKind, loader: BoardLoader, p: Provid
   const loads = boards.map((b) => loadBoard(b, loader).catch(() => [] as AtsPosting[]));
   const done: AtsPosting[][] = [];
   loads.forEach((l) => l.then((v) => done.push(v)));
+  // Keep a cold instance alive until every board has loaded (and been shared),
+  // even when this search answers before that.
+  waitUntil(Promise.allSettled(loads));
   await Promise.race([Promise.all(loads), aborted(signal), new Promise((r) => setTimeout(r, ATS_WAIT))]);
   if (done.length === 0 && signal.aborted) throw new Error(`${kind}: boards still loading`);
 

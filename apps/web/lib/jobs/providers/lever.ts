@@ -4,8 +4,9 @@ import type { RawJob, Salary } from '../types';
 import { countryCode, currencyFor, detectCountries } from '../geo';
 import { findSalaryInText, makeSalary } from '../salary';
 import { cleanLine, htmlToText } from '../text';
+import { sharedJson } from './sharedFeed';
 import { posting, searchBoards, warmBoards, type AtsPosting, type Board } from './ats';
-import { ALL_COUNTRIES, employmentFrom, fetchJson, isoDate, workModeFrom, type ProviderInput } from './shared';
+import { ALL_COUNTRIES, employmentFrom, isoDate, workModeFrom, type ProviderInput } from './shared';
 
 export const name = 'Lever';
 export const countries = ALL_COUNTRIES;
@@ -39,7 +40,7 @@ function html(j: LeverJob): string {
 }
 
 async function load(board: Board, signal: AbortSignal): Promise<AtsPosting[]> {
-  const data = await fetchJson<LeverJob[]>(name, `https://api.lever.co/v0/postings/${board.token}?mode=json`, { signal });
+  const data = await sharedJson<LeverJob[]>(name, `https://api.lever.co/v0/postings/${board.token}?mode=json`, signal);
   return (Array.isArray(data) ? data : []).map((j) => {
     const cat = j.categories ?? {};
     const locations = cat.allLocations?.length ? cat.allLocations : [cat.location ?? ''];

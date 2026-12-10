@@ -4,8 +4,9 @@ import type { JobCountry, RawJob, Salary } from '../types';
 import { countryCode, detectCountries } from '../geo';
 import { findSalaryInText, makeSalary } from '../salary';
 import { cleanLine, htmlToText } from '../text';
+import { sharedJson } from './sharedFeed';
 import { posting, searchBoards, warmBoards, type AtsPosting, type Board } from './ats';
-import { ALL_COUNTRIES, employmentFrom, fetchJson, isoDate, workModeFrom, type ProviderInput } from './shared';
+import { ALL_COUNTRIES, employmentFrom, isoDate, workModeFrom, type ProviderInput } from './shared';
 
 export const name = 'Ashby';
 export const countries = ALL_COUNTRIES;
@@ -40,11 +41,7 @@ function salaryOf(j: AshbyJob): Salary | null {
 }
 
 async function load(board: Board, signal: AbortSignal): Promise<AtsPosting[]> {
-  const data = await fetchJson<{ jobs?: AshbyJob[] }>(
-    name,
-    `https://api.ashbyhq.com/posting-api/job-board/${board.token}?includeCompensation=true`,
-    { signal },
-  );
+  const data = await sharedJson<{ jobs?: AshbyJob[] }>(name, `https://api.ashbyhq.com/posting-api/job-board/${board.token}?includeCompensation=true`, signal);
   return (data.jobs ?? [])
     .filter((j) => j.isListed !== false)
     .map((j) => {
